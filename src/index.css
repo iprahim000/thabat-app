@@ -1,0 +1,888 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   SELF-HOSTED WEB FONTS (WOFF2 - Offline-First & Privacy Compliant)
+   ========================================================================== */
+
+/* Tajawal */
+@font-face {
+  font-family: 'Tajawal';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/tajawal-400-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+08A0-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Tajawal';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/tajawal-400-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Tajawal';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/tajawal-500-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+08A0-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Tajawal';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/tajawal-500-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Tajawal';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/tajawal-700-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+08A0-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Tajawal';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/tajawal-700-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Tajawal';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/tajawal-800-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+08A0-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Tajawal';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/tajawal-800-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Amiri */
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/amiri-400-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+08A0-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/amiri-400-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/amiri-700-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+08A0-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/amiri-700-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Amiri Quran */
+@font-face {
+  font-family: 'Amiri Quran';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/amiri-quran-400-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+08A0-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Amiri Quran';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/amiri-quran-400-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Plus Jakarta Sans */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/plus-jakarta-sans-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/plus-jakarta-sans-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/plus-jakarta-sans-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/plus-jakarta-sans-700.woff2') format('woff2');
+}
+
+/* ==========================================================================
+   DESIGN TOKENS & COLOR PALETTE (Phase A - Thabat Brand System)
+   Brand Reference Colors:
+     - Deep Emerald:  #123F35 (Primary Brand Accent)
+     - Warm Ivory:    #F4EBDD (Spiritual Soft Surface)
+     - Soft Gold:     #D8BD7B (Restrained Decorative Accent)
+     - Charcoal:      #26312D (Deep Text & Contrast Base)
+   ========================================================================== */
+
+:root {
+  /* Unified sticky header height constant */
+  --app-header-h: 4rem;
+  /* Unified bottom tab bar height constant */
+  --app-tabbar-h: 4.5rem;
+  --border: var(--color-surface-border);
+
+  /* Core brand palette constants */
+  --color-brand-emerald: #123F35;
+  --color-brand-emerald-light: #1D5B4D;
+  --color-brand-emerald-dark: #0B2620;
+  --color-brand-ivory: #F4EBDD;
+  --color-brand-ivory-light: #FAF4EB;
+  --color-brand-gold: #D8BD7B;
+  --color-brand-gold-dark: #B28F42;
+  --color-brand-charcoal: #26312D;
+
+  /* Default theme (Emerald Theme) tokens */
+  --color-brand-primary: #123F35;
+  --color-brand-primary-hover: #195447;
+  --color-brand-accent: #D8BD7B;
+  --color-surface-bg: #FAF6EE;
+  --color-surface-card: #FFFFFF;
+  --color-surface-border: #EADBCC;
+  --color-surface-text-primary: #1A2823;
+  --color-surface-text-muted: #5A6D65;
+
+  /* Encyclopedia & Card design tokens */
+  --surface: #FFFFFF;
+  --surface-muted: #FAF6EE;
+  --border: #EADBCC;
+  --text-muted: #5A6D65;
+  --primary: #123F35;
+  --accent-soft: rgba(216, 189, 123, 0.18);
+  --accent-soft-text: #8A6520;
+  --success-soft: rgba(16, 185, 129, 0.15);
+  --success-soft-text: #065F46;
+}
+
+/* 1. Emerald Theme (Default Signature Identity: Warm Ivory & Deep Emerald) */
+html.emerald-theme {
+  --color-brand-primary: #123F35;
+  --color-brand-primary-hover: #195447;
+  --color-brand-accent: #D8BD7B;
+  --color-surface-bg: #FAF6EE;
+  --color-surface-card: #FFFFFF;
+  --color-surface-border: #E8DECF;
+  --color-surface-text-primary: #152A23;
+  --color-surface-text-muted: #50675D;
+
+  --surface: #FFFFFF;
+  --surface-muted: #FAF6EE;
+  --border: #E8DECF;
+  --text-muted: #50675D;
+  --primary: #123F35;
+  --accent-soft: rgba(216, 189, 123, 0.18);
+  --accent-soft-text: #8A6520;
+  --success-soft: rgba(16, 185, 129, 0.15);
+  --success-soft-text: #065F46;
+}
+
+/* 2. Light Theme (Warm Ivory & Refined Restrained Gold) */
+html.light {
+  --color-brand-primary: #123F35;
+  --color-brand-primary-hover: #195447;
+  --color-brand-accent: #C5A059;
+  --color-surface-bg: #FAF7F0;
+  --color-surface-card: #FFFFFF;
+  --color-surface-border: #EAE3D6;
+  --color-surface-text-primary: #1E293B;
+  --color-surface-text-muted: #5E6F67;
+
+  --surface: #FFFFFF;
+  --surface-muted: #FAF7F0;
+  --border: #EAE3D6;
+  --text-muted: #5E6F67;
+  --primary: #123F35;
+  --accent-soft: rgba(197, 160, 89, 0.18);
+  --accent-soft-text: #7D5C14;
+  --success-soft: rgba(16, 185, 129, 0.15);
+  --success-soft-text: #065F46;
+}
+
+/* 3. Dark Theme (Deep Navy, Muted Emerald Accents & Soft Gold) */
+html.dark {
+  --color-brand-primary: #10B981;
+  --color-brand-primary-hover: #059669;
+  --color-brand-accent: #D8BD7B;
+  --color-surface-bg: #0B1325;
+  --color-surface-card: #111D35;
+  --color-surface-border: #1E2D4A;
+  --color-surface-text-primary: #F1F5F9;
+  --color-surface-text-muted: #94A3B8;
+
+  --surface: #111D35;
+  --surface-muted: #0B1325;
+  --border: #1E2D4A;
+  --text-muted: #94A3B8;
+  --primary: #10B981;
+  --accent-soft: rgba(216, 189, 123, 0.18);
+  --accent-soft-text: #E5C785;
+  --success-soft: rgba(16, 185, 129, 0.2);
+  --success-soft-text: #6EE7B7;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    font-family: 'Tajawal', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+}
+
+.overflow-x-clip {
+  overflow-x: clip;
+}
+
+html.emerald-theme body {
+  background-color: var(--color-surface-bg);
+}
+
+html.light body {
+  background-color: var(--color-surface-bg);
+}
+
+html.dark body {
+  background-color: var(--color-surface-bg);
+  color: var(--color-surface-text-primary);
+}
+
+/* Themed Scrollbar for Assistant Chat: exactly one vertical scroll area, no native white scrollbar */
+.assistant-chat-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.assistant-chat-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.assistant-chat-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.assistant-chat-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  border-radius: 9999px;
+}
+.assistant-chat-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-brand-primary);
+}
+
+/* Subtle spiritual atmosphere utilities */
+.spiritual-card {
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-surface-border);
+  box-shadow: 0 2px 8px -2px rgba(18, 63, 53, 0.04);
+}
+
+html.dark .spiritual-card {
+  box-shadow: 0 4px 14px -3px rgba(0, 0, 0, 0.35);
+}
+
+.font-amiri {
+  font-family: 'Amiri', serif;
+}
+
+.font-quran {
+  font-family: 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
+}
+
+.font-tajawal {
+  font-family: 'Tajawal', sans-serif;
+}
+
+.font-sans {
+  font-family: 'Plus Jakarta Sans', 'Tajawal', sans-serif;
+}
+
+/* ==========================================================================
+   AUTHENTIC TAJWEED COLOR-CODING (Traditional Tajweed Mushaf Standards)
+   ========================================================================== */
+
+/* 1. Madd rules (المدود - درجات الأحمر) */
+tajweed.madda_necessary,
+.tajweed-madd-necessary {
+  color: #b91c1c !important; /* مد لازم 6 حركات - أحمر قاني */
+  font-weight: 700;
+}
+
+tajweed.madda_obligatory,
+.tajweed-madd-obligatory {
+  color: #dc2626 !important; /* مد واجب متصل 4-5 حركات - أحمر ساطع */
+  font-weight: 700;
+}
+
+tajweed.madda_permissible,
+.tajweed-madd-permissible {
+  color: #ea580c !important; /* مد جائز منفصل / عارض - برتقالي محمر */
+}
+
+tajweed.madda_normal,
+.tajweed-madd-normal {
+  color: #c2410c !important; /* مد طبيعي حركتان - كموني */
+}
+
+/* 2. Ghunnah & Ikhfa (الغنة والإخفاء - درجات الأخضر) */
+tajweed.ghunnah,
+.tajweed-ghunnah {
+  color: #15803d !important; /* غنة مشددة - أخضر زمردي */
+  font-weight: 700;
+}
+
+tajweed.ikhafa,
+tajweed.ikhafa_shafawi,
+.tajweed-ikhfa {
+  color: #059669 !important; /* إخفاء حقيقي وشفوي - أخضر متوسط */
+  font-weight: 600;
+}
+
+/* 3. Idgham (الإدغام) */
+tajweed.idgham_ghunnah,
+tajweed.idgham_shafawi,
+.tajweed-idgham {
+  color: #0d9488 !important; /* إدغام بغنة - تركواز مخضر */
+  font-weight: 600;
+}
+
+/* 4. Iqlab (الإقلاب) */
+tajweed.iqlab,
+.tajweed-iqlab {
+  color: #7c3aed !important; /* إقلاب - بنفسجي ملكي */
+  font-weight: 700;
+}
+
+/* 5. Qalqalah (القلقلة - درجات الأزرق) */
+tajweed.qalaqah,
+.tajweed-qalqalah {
+  color: #2563eb !important; /* قلقلة (قطب جد) - أزرق ناصع */
+  font-weight: 700;
+}
+
+/* 6. Silent letters & Wasl (الحروف الساقطة وهمزة الوصل - رمادي) */
+tajweed.ham_wasl,
+tajweed.laam_shamsiyah,
+tajweed.slnt,
+tajweed.idgham_wo_ghunnah,
+.tajweed-silent {
+  color: #94a3b8 !important; /* لا تلفظ - رمادي فاتح */
+  opacity: 0.8;
+}
+
+/* Traditional Quranic Verse End Rosette Marker */
+.quran-ayah-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  margin: 0 0.3em;
+  line-height: 1;
+  user-select: none;
+  transform: translateY(-0.08em);
+}
+
+.ayah-rosette-svg {
+  display: inline-block;
+  width: 1.45em;
+  height: 1.45em;
+  vertical-align: middle;
+}
+
+.ayah-outer-ring {
+  fill: #FAF4E1;
+  stroke: #B8860B;
+  stroke-width: 1.6;
+}
+
+.ayah-inner-ring {
+  fill: none;
+  stroke: #C5A059;
+  stroke-width: 0.9;
+  stroke-dasharray: 2.2, 1.8;
+}
+
+.ayah-rosette-points {
+  fill: #B8860B;
+}
+
+.ayah-num-glyph {
+  font-family: 'Amiri Quran', 'Amiri', 'Scheherazade New', serif;
+  font-weight: 700;
+  font-size: 14px;
+  fill: #4A2E00;
+}
+
+/* Fallback for simple span.end */
+span.end,
+.quran-ayah-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #5c3804;
+  font-family: 'Amiri Quran', 'Amiri', serif;
+  font-weight: 700;
+  padding: 0 0.15em;
+  font-size: 0.9em;
+  line-height: 1;
+  user-select: none;
+}
+
+/* Authentic Mushaf Paper & Layout */
+.mushaf-paper-surface {
+  background-color: #FAF6ED;
+  background-image: 
+    radial-gradient(ellipse at 50% 25%, rgba(255, 255, 255, 0.6) 0%, rgba(250, 246, 237, 0.4) 60%, rgba(243, 235, 217, 0.6) 100%);
+  box-shadow: inset -6px 0 18px -4px rgba(18, 63, 53, 0.04), inset 2px 0 8px -2px rgba(216, 189, 123, 0.05);
+}
+
+.mushaf-text-flow {
+  text-align: justify;
+  text-justify: inter-word;
+  text-align-last: center;
+}
+
+/* Traditional Mushaf Surah Heading Cartouche (Phase 2C) */
+.mushaf-cartouche-frame {
+  border: 1px solid rgba(197, 160, 89, 0.75);
+  background-color: #FAF5E8;
+  border-radius: 2px;
+  box-shadow: 0 1px 4px rgba(18, 63, 53, 0.05);
+}
+
+.mushaf-cartouche-inner {
+  border: 1px solid rgba(216, 189, 123, 0.6);
+  background: linear-gradient(to right, #FAF6ED, #FDFBF4, #FAF6ED);
+  border-radius: 1px;
+}
+
+/* Subtle Realistic Physical Quran Page-Turn Animations */
+@keyframes quranPageExitNext {
+  0% {
+    transform: perspective(1400px) rotateY(0deg) translateX(0) scale(1);
+    opacity: 1;
+    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
+  }
+  100% {
+    transform: perspective(1400px) rotateY(-8deg) translateX(18px) scale(0.994);
+    opacity: 0.92;
+    filter: drop-shadow(-6px 4px 12px rgba(38, 49, 45, 0.12)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.08));
+  }
+}
+
+@keyframes quranPageEnterNext {
+  0% {
+    transform: perspective(1400px) rotateY(4deg) translateX(-12px) scale(0.994);
+    opacity: 0.94;
+    filter: drop-shadow(4px 4px 10px rgba(38, 49, 45, 0.1)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.06));
+  }
+  100% {
+    transform: perspective(1400px) rotateY(0deg) translateX(0) scale(1);
+    opacity: 1;
+    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
+  }
+}
+
+@keyframes quranPageExitPrev {
+  0% {
+    transform: perspective(1400px) rotateY(0deg) translateX(0) scale(1);
+    opacity: 1;
+    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
+  }
+  100% {
+    transform: perspective(1400px) rotateY(8deg) translateX(-18px) scale(0.994);
+    opacity: 0.92;
+    filter: drop-shadow(6px 4px 12px rgba(38, 49, 45, 0.12)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.08));
+  }
+}
+
+@keyframes quranPageEnterPrev {
+  0% {
+    transform: perspective(1400px) rotateY(-4deg) translateX(12px) scale(0.994);
+    opacity: 0.94;
+    filter: drop-shadow(-4px 4px 10px rgba(38, 49, 45, 0.1)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.06));
+  }
+  100% {
+    transform: perspective(1400px) rotateY(0deg) translateX(0) scale(1);
+    opacity: 1;
+    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
+  }
+}
+
+.animate-quran-exit-next {
+  animation: quranPageExitNext 140ms cubic-bezier(0.35, 0, 0.25, 1) forwards;
+  pointer-events: none;
+  transform-origin: right center;
+  will-change: transform, opacity, filter;
+}
+
+.animate-quran-enter-next {
+  animation: quranPageEnterNext 150ms cubic-bezier(0.15, 0.8, 0.35, 1) forwards;
+  transform-origin: right center;
+  will-change: transform, opacity, filter;
+}
+
+.animate-quran-exit-prev {
+  animation: quranPageExitPrev 140ms cubic-bezier(0.35, 0, 0.25, 1) forwards;
+  pointer-events: none;
+  transform-origin: left center;
+  will-change: transform, opacity, filter;
+}
+
+.animate-quran-enter-prev {
+  animation: quranPageEnterPrev 150ms cubic-bezier(0.15, 0.8, 0.35, 1) forwards;
+  transform-origin: left center;
+  will-change: transform, opacity, filter;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-quran-exit-next,
+  .animate-quran-enter-next,
+  .animate-quran-exit-prev,
+  .animate-quran-enter-prev,
+  .animate-quran-flip-forward,
+  .animate-quran-flip-backward,
+  .animate-quran-reveal,
+  .animate-quran-cover {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+  }
+}
+
+/* ==========================================================================
+   PHASE 2D: REALISTIC TWO-LAYER MUSHAF PAGE-FLIP 3D STAGE & KEYFRAMES
+   ========================================================================== */
+
+/* 3D Perspective Stage Container */
+.quran-flip-stage {
+  perspective: 1600px;
+  perspective-origin: 50% 50%;
+  transform-style: preserve-3d;
+  position: relative;
+  width: 100%;
+}
+
+/* Underlying Page Layer (Revealed Sheet - Sits flat in book block in document flow) */
+.quran-page-underlying {
+  position: relative;
+  width: 100%;
+  z-index: 10;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Turning Sheet (Lifts and rotates around RTL spine) */
+.quran-turning-sheet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 20;
+  transform-style: preserve-3d;
+  transform-origin: right center; /* RTL Spine Anchor */
+  will-change: transform;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Front Face of Turning Sheet (The actual page content) */
+.quran-sheet-front {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  z-index: 2;
+  overflow: hidden;
+}
+
+/* Reverse/Back Face of Turning Sheet (Authentic shaded ivory paper) */
+.quran-sheet-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateY(180deg);
+  z-index: 1;
+  overflow: hidden;
+  background-color: #FAF6ED;
+  background-image: 
+    radial-gradient(ellipse at 50% 25%, rgba(255, 255, 255, 0.6) 0%, rgba(250, 246, 237, 0.4) 60%, rgba(243, 235, 217, 0.6) 100%);
+  box-shadow: inset 8px 0 20px -4px rgba(18, 63, 53, 0.12), inset -2px 0 8px -2px rgba(216, 189, 123, 0.08);
+}
+
+/* Forward Page Turn Keyframe (Next Page - Current sheet lifts from left and rotates toward right spine) */
+@keyframes quranFlipForward {
+  0% {
+    transform: perspective(1600px) rotateY(0deg) translateZ(0);
+    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
+    opacity: 1;
+  }
+  35% {
+    transform: perspective(1600px) rotateY(45deg) translateZ(14px);
+    filter: drop-shadow(-8px 6px 16px rgba(38, 49, 45, 0.16)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.1));
+    opacity: 1;
+  }
+  75% {
+    transform: perspective(1600px) rotateY(95deg) translateZ(6px);
+    filter: drop-shadow(-4px 4px 10px rgba(38, 49, 45, 0.12));
+    opacity: 0.96;
+  }
+  100% {
+    transform: perspective(1600px) rotateY(120deg) translateZ(0);
+    filter: drop-shadow(-1px 2px 4px rgba(38, 49, 45, 0.04));
+    opacity: 0.85;
+  }
+}
+
+/* Backward Page Turn Keyframe (Prev Page - Target sheet swings from right spine down to cover current page) */
+@keyframes quranFlipBackward {
+  0% {
+    transform: perspective(1600px) rotateY(110deg) translateZ(0);
+    filter: drop-shadow(-1px 2px 4px rgba(38, 49, 45, 0.04));
+    opacity: 0.85;
+  }
+  25% {
+    transform: perspective(1600px) rotateY(85deg) translateZ(6px);
+    filter: drop-shadow(-4px 4px 10px rgba(38, 49, 45, 0.12));
+    opacity: 0.96;
+  }
+  65% {
+    transform: perspective(1600px) rotateY(35deg) translateZ(14px);
+    filter: drop-shadow(-8px 6px 16px rgba(38, 49, 45, 0.16)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.1));
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(1600px) rotateY(0deg) translateZ(0);
+    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
+    opacity: 1;
+  }
+}
+
+/* Underlying Page Dynamic Shading (Shadow fades as top sheet lifts away) */
+@keyframes quranUnderlyingReveal {
+  0% {
+    filter: brightness(0.92) contrast(1.03);
+  }
+  100% {
+    filter: brightness(1) contrast(1);
+  }
+}
+
+/* Underlying Page Dynamic Shading (Shadow deepens as sheet lands on it) */
+@keyframes quranUnderlyingCover {
+  0% {
+    filter: brightness(1) contrast(1);
+  }
+  100% {
+    filter: brightness(0.92) contrast(1.03);
+  }
+}
+
+.animate-quran-flip-forward {
+  animation: quranFlipForward 300ms cubic-bezier(0.35, 0, 0.25, 1) forwards;
+  will-change: transform, filter;
+  pointer-events: none;
+}
+
+.animate-quran-flip-backward {
+  animation: quranFlipBackward 300ms cubic-bezier(0.25, 0.8, 0.35, 1) forwards;
+  will-change: transform, filter;
+  pointer-events: none;
+}
+
+.animate-quran-reveal {
+  animation: quranUnderlyingReveal 300ms ease-out forwards;
+}
+
+.animate-quran-cover {
+  animation: quranUnderlyingCover 300ms ease-in forwards;
+}
+
+/* ==========================================================================
+   SPIRITUAL MILESTONE & STREAK CELEBRATION ANIMATIONS
+   Custom animations celebrating daily habit consistency & spiritual milestones
+   ========================================================================== */
+
+@keyframes spiritualMilestoneGlow {
+  0%, 100% {
+    box-shadow: 0 0 15px -3px rgba(216, 189, 123, 0.3), 0 0 30px -6px rgba(18, 63, 53, 0.2);
+    border-color: rgba(216, 189, 123, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 28px 4px rgba(216, 189, 123, 0.55), 0 0 45px 2px rgba(29, 91, 77, 0.35);
+    border-color: rgba(216, 189, 123, 0.95);
+  }
+}
+
+@keyframes milestoneShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes milestoneBadgePop {
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.15;
+  }
+  100% {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+
+@keyframes floatParticle {
+  0% {
+    transform: translateY(0px) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.8;
+  }
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(-40px) rotate(45deg);
+    opacity: 0;
+  }
+}
+
+.animate-spiritual-glow {
+  animation: spiritualMilestoneGlow 3s ease-in-out infinite;
+}
+
+.animate-milestone-pop {
+  animation: milestoneBadgePop 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-pulse-ring {
+  animation: pulseRing 2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+.animate-sparkle-float-1 {
+  animation: floatParticle 3s ease-in-out infinite;
+}
+
+.animate-sparkle-float-2 {
+  animation: floatParticle 3.6s ease-in-out infinite 0.7s;
+}
+
+.animate-sparkle-float-3 {
+  animation: floatParticle 4.2s ease-in-out infinite 1.4s;
+}
+
+.milestone-shimmer-bg {
+  background: linear-gradient(
+    90deg,
+    rgba(216, 189, 123, 0.05) 0%,
+    rgba(216, 189, 123, 0.28) 50%,
+    rgba(216, 189, 123, 0.05) 100%
+  );
+  background-size: 200% 100%;
+  animation: milestoneShimmer 4s ease-in-out infinite;
+}
+
+@keyframes screenFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-screen-fade {
+  animation: screenFadeIn 220ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spiritual-glow,
+  .animate-milestone-pop,
+  .animate-pulse-ring,
+  .animate-sparkle-float-1,
+  .animate-sparkle-float-2,
+  .animate-sparkle-float-3,
+  .milestone-shimmer-bg,
+  .animate-screen-fade {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "id": "/",
+  "name": "ثبات - المصحف والأذكار",
+  "short_name": "ثبات",
+  "description": "تطبيق ثبات - متابعة الأوراد اليومية، المصحف الشريف المجود، المساعد القرآني الذكي، والتحديات الإيمانية.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#123F35",
+  "theme_color": "#123F35",
+  "dir": "rtl",
+  "lang": "ar",
+  "categories": ["books", "lifestyle"],
+  "icons": [
+    {
+      "src": "/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "المصحف الشريف",
+      "short_name": "المصحف",
+      "description": "فتح المصحف الشريف وتلاوة الآيات",
+      "url": "/?tab=quran",
+      "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "المسبحة والأذكار",
+      "short_name": "المسبحة",
+      "description": "فتح المسبحة الإلكترونية والأذكار اليومية",
+      "url": "/?tab=dhikr",
+      "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "رفيق (المساعد القرآني)",
+      "short_name": "رفيق",
+      "description": "طرح الأسئلة حول الآيات والتطبيق على رفيق",
+      "url": "/?tab=assistant",
+      "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

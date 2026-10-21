@@ -1,0 +1,6 @@
+{
+  "name": "Istiqama - Spiritual Habit & Goal Tracker",
+  "description": "Daily Islamic habit tracking, spiritual goals, Dhikr counter, and progress analytics by Ibrahim Al-Khalil.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

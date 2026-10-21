@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="100%" height="100%">
+  <defs>
+    <linearGradient id="wmDarkGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F2E3BC" />
+      <stop offset="50%" stop-color="#D8BD7B" />
+      <stop offset="100%" stop-color="#BF9E55" />
+    </linearGradient>
+    <linearGradient id="wmDarkIconGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#195447" />
+      <stop offset="100%" stop-color="#0E332B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Left: Emblem Mark Container -->
+  <g transform="translate(10, 8)">
+    <rect width="64" height="64" rx="18" fill="url(#wmDarkIconGrad)" />
+    <rect x="2" y="2" width="60" height="60" rx="16" fill="none" stroke="url(#wmDarkGold)" stroke-width="1.2" opacity="0.75" />
+    
+    <!-- Authentic Arabic Calligraphy Monogram inside emblem -->
+    <g fill="#F4EBDD">
+      <!-- Connected 'ثـبـا' segment -->
+      <path d="M 47 38 C 47 34 46 31 44 31 C 43 31 42 33 42 36 L 42 40 Z" />
+      <path d="M 48 39 C 46 41 42 42 37 42 C 34 42 32 41 31 40 L 31 38 C 33 39 37 39 42 38 C 45 37 47 38 48 39 Z" />
+      <path d="M 36 41 L 36 17 C 36 15 34 15 33 17 L 33 41 Z" />
+      <path d="M 36 18 C 38 16 40 15 41 15 C 39 17 38 19 37 20 Z" fill="url(#wmDarkGold)" />
+      <!-- Independent final 'ت' basin -->
+      <path d="M 28 36 C 27 40 24 42 20 42 C 16 42 13 40 12 36 C 12 34 14 34 15 36 C 16 38 18 39 20 39 C 22 39 24 38 25 36 C 26 34 28 34 28 36 Z" />
+    </g>
+
+    <!-- Gold dots -->
+    <polygon points="45,22 47,24 45,26 43,24" fill="url(#wmDarkGold)" />
+    <polygon points="48,26 50,28 48,30 46,28" fill="url(#wmDarkGold)" />
+    <polygon points="42,26 44,28 42,30 40,28" fill="url(#wmDarkGold)" />
+    <polygon points="38,45 40,47 38,49 36,47" fill="url(#wmDarkGold)" />
+    <polygon points="22,32 24,34 22,36 20,34" fill="url(#wmDarkGold)" />
+    <polygon points="18,32 20,34 18,36 16,34" fill="url(#wmDarkGold)" />
+    <path d="M 32 52 C 26 49 18 50 12 53 C 15 49 22 48 32 50 C 42 48 49 49 52 53 C 46 50 38 49 32 52 Z" fill="url(#wmDarkGold)" opacity="0.92" />
+  </g>
+
+  <!-- Right: Proper Arabic Typography: "ثَـبَـات" in Amiri / Calligraphic styling -->
+  <text x="88" y="44" 
+        font-family="'Amiri', 'Tajawal', serif" 
+        font-size="34" 
+        font-weight="700" 
+        fill="#F4EBDD">ثَـبَـات</text>
+
+  <!-- Gold separator dot -->
+  <circle cx="178" cy="34" r="3" fill="url(#wmDarkGold)" />
+
+  <!-- Latin typography: "THABAT" -->
+  <text x="194" y="38" 
+        font-family="'Plus Jakarta Sans', system-ui, sans-serif" 
+        font-size="16" 
+        font-weight="800" 
+        letter-spacing="0.22em" 
+        fill="url(#wmDarkGold)">THABAT</text>
+
+  <!-- Tagline below -->
+  <text x="88" y="63" 
+        font-family="'Tajawal', sans-serif" 
+        font-size="12" 
+        font-weight="600" 
+        fill="#A3B8B0">رفيق العبادات والقرآن الكريم</text>
+</svg>
