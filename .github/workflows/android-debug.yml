@@ -37,8 +37,13 @@ jobs:
           java-version: '21'
 
       # 4. Setup Android SDK and accept licenses
+      # NOTE: the default package list of this action includes the obsolete
+      # "tools" package, which no longer exists and makes sdkmanager fail.
+      # We request only platform-tools; Gradle downloads the rest it needs.
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       # 5. Install Node dependencies using clean package-lock
       - name: Install dependencies
