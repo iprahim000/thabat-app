@@ -45,9 +45,11 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      # 5. Install Node dependencies using clean package-lock
+      # 5. Install Node dependencies
+      # --legacy-peer-deps: vite 8 asks for a newer esbuild than the project
+      # pins, and "npm ci" refuses that peer conflict. This flag accepts it.
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
 
       # 6. Run TypeScript validation and test suite
       - name: Run Lint and Automated Tests
@@ -60,31 +62,4 @@ jobs:
         run: npm run cap:sync
 
       # 8. Ensure Gradle wrapper script is executable
-      - name: Grant execute permission for gradlew
-        run: chmod +x android/gradlew
-
-      # 9. Build Debug APK with Gradle Wrapper
-      - name: Build Debug APK with Gradle
-        run: |
-          cd android
-          ./gradlew assembleDebug --no-daemon --stacktrace
-
-      # 10. Verify that the APK file actually exists before completing
-      - name: Verify APK Output File
-        run: |
-          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
-          if [ ! -f "$APK_PATH" ]; then
-            echo "::error::Build completed but APK output file was not found at $APK_PATH"
-            exit 1
-          fi
-          echo "Debug APK successfully generated:"
-          ls -lh "$APK_PATH"
-
-      # 11. Upload the generated APK as a downloadable GitHub Actions artifact
-      - name: Upload Debug APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: thabat-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+      - name: Grant execute permission for
