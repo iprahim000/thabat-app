@@ -164,11 +164,16 @@
    ========================================================================== */
 
 :root {
+  /* Layer Z-Index Tokens (Single Source of Truth) */
+  --z-header: 40;
+  --z-tabbar: 40;
+  --z-overlay: 100;
+  --z-toast: 110;
+
   /* Unified sticky header height constant */
   --app-header-h: 4rem;
   /* Unified bottom tab bar height constant */
   --app-tabbar-h: 4.5rem;
-  --border: var(--color-surface-border);
 
   /* Core brand palette constants */
   --color-brand-emerald: #123F35;
@@ -180,92 +185,405 @@
   --color-brand-gold-dark: #B28F42;
   --color-brand-charcoal: #26312D;
 
-  /* Default theme (Emerald Theme) tokens */
-  --color-brand-primary: #123F35;
-  --color-brand-primary-hover: #195447;
-  --color-brand-accent: #D8BD7B;
-  --color-surface-bg: #FAF6EE;
-  --color-surface-card: #FFFFFF;
-  --color-surface-border: #EADBCC;
-  --color-surface-text-primary: #1A2823;
-  --color-surface-text-muted: #5A6D65;
-
-  /* Encyclopedia & Card design tokens */
-  --surface: #FFFFFF;
-  --surface-muted: #FAF6EE;
-  --border: #EADBCC;
-  --text-muted: #5A6D65;
-  --primary: #123F35;
-  --accent-soft: rgba(216, 189, 123, 0.18);
-  --accent-soft-text: #8A6520;
-  --success-soft: rgba(16, 185, 129, 0.15);
-  --success-soft-text: #065F46;
-}
-
-/* 1. Emerald Theme (Default Signature Identity: Warm Ivory & Deep Emerald) */
-html.emerald-theme {
-  --color-brand-primary: #123F35;
-  --color-brand-primary-hover: #195447;
-  --color-brand-accent: #D8BD7B;
-  --color-surface-bg: #FAF6EE;
-  --color-surface-card: #FFFFFF;
-  --color-surface-border: #E8DECF;
-  --color-surface-text-primary: #152A23;
-  --color-surface-text-muted: #50675D;
-
-  --surface: #FFFFFF;
-  --surface-muted: #FAF6EE;
-  --border: #E8DECF;
-  --text-muted: #50675D;
-  --primary: #123F35;
-  --accent-soft: rgba(216, 189, 123, 0.18);
-  --accent-soft-text: #8A6520;
-  --success-soft: rgba(16, 185, 129, 0.15);
-  --success-soft-text: #065F46;
-}
-
-/* 2. Light Theme (Warm Ivory & Refined Restrained Gold) */
-html.light {
-  --color-brand-primary: #123F35;
-  --color-brand-primary-hover: #195447;
-  --color-brand-accent: #C5A059;
-  --color-surface-bg: #FAF7F0;
-  --color-surface-card: #FFFFFF;
-  --color-surface-border: #EAE3D6;
-  --color-surface-text-primary: #1E293B;
-  --color-surface-text-muted: #5E6F67;
-
-  --surface: #FFFFFF;
-  --surface-muted: #FAF7F0;
-  --border: #EAE3D6;
-  --text-muted: #5E6F67;
-  --primary: #123F35;
-  --accent-soft: rgba(197, 160, 89, 0.18);
-  --accent-soft-text: #7D5C14;
-  --success-soft: rgba(16, 185, 129, 0.15);
-  --success-soft-text: #065F46;
-}
-
-/* 3. Dark Theme (Deep Navy, Muted Emerald Accents & Soft Gold) */
-html.dark {
-  --color-brand-primary: #10B981;
-  --color-brand-primary-hover: #059669;
-  --color-brand-accent: #D8BD7B;
-  --color-surface-bg: #0B1325;
-  --color-surface-card: #111D35;
-  --color-surface-border: #1E2D4A;
-  --color-surface-text-primary: #F1F5F9;
-  --color-surface-text-muted: #94A3B8;
-
-  --surface: #111D35;
-  --surface-muted: #0B1325;
-  --border: #1E2D4A;
+  /* Default theme (Dark / داكن مريح) semantic tokens */
+  --bg: #0F172A;
+  --surface: #1E293B;
+  --surface-2: #0F172A;
+  --surface-muted: #0F172A;
+  --surface-soft: rgba(16, 185, 129, 0.1);
+  --border: #334155;
+  --border-subtle: #1E2D4A;
+  --border-strong: #10B981;
+  --text: #F8FAFC;
   --text-muted: #94A3B8;
+  --text-faint: #94A3B8;
+  --asma-name: #F8FAFC;
+  --asma-meaning: #E2E8F0;
+  --asma-ref: #6EE7B7;
+  --asma-ref-bg: #143330;
+  --asma-num-bg: #143330;
+  --asma-num-fg: #6EE7B7;
   --primary: #10B981;
-  --accent-soft: rgba(216, 189, 123, 0.18);
-  --accent-soft-text: #E5C785;
+  --primary-hover: #059669;
+  --on-primary: #042F22;
+  --accent: #34D399;
+  --accent-fg: #34D399;
+  --accent-soft: rgba(16, 185, 129, 0.18);
+  --accent-soft-text: #6EE7B7;
+  --hero-start: #123F35;
+  --hero-via: #164E41;
+  --hero-end: #0D3028;
+  --hero-bg: linear-gradient(135deg, #123F35 0%, #164E41 50%, #0D3028 100%);
+  --on-hero: #FAF4EB;
+  --on-hero-muted: #D1FAE5;
+  --hero-border: rgba(216, 189, 123, 0.35);
+  --hero-pill-bg: rgba(29, 91, 77, 0.72);
+  --hero-pill-border: rgba(216, 189, 123, 0.32);
+  --hero-pill-text: #FAF4EB;
+  --nav-bg: #0B1325;
+  --nav-border: #1E2D4A;
+  --nav-active-bg: #15223E;
+  --nav-active-fg: #34D399;
+  --nav-active-border: rgba(16, 185, 129, 0.35);
+  --toolbar-bg: #0F1A30;
+  --toolbar-border: #1E2D4A;
+  --quran-chrome-bg: #0B1325;
+  --icon-tile-bg: #15223E;
+  --icon-fg: #34D399;
+  --icon-tile-primary-bg: #059669;
+  --icon-tile-primary-fg: #FAF4EB;
+  --success: #34D399;
   --success-soft: rgba(16, 185, 129, 0.2);
   --success-soft-text: #6EE7B7;
+  --warning: #FBBF24;
+  --warning-soft: rgba(245, 158, 11, 0.18);
+  --warning-soft-text: #FCD34D;
+  --danger: #F87171;
+  --danger-soft: rgba(239, 68, 68, 0.18);
+  --danger-soft-text: #FCA5A5;
+  --focus-ring: #34D399;
+  --heat-0: #15223E;
+  --heat-1: #064E3B;
+  --heat-2: #047857;
+  --heat-3: #10B981;
+  --heat-4: #34D399;
+  --heat-border: #1E2D4A;
+  --badge-bg: #15223E;
+  --badge-text: #6EE7B7;
+  --badge-border: rgba(16, 185, 129, 0.35);
+  --splash-bg: #123F35;
+
+  /* Legacy alias tokens */
+  --color-brand-primary: #10B981;
+  --color-brand-primary-hover: #059669;
+  --color-brand-accent: #34D399;
+  --color-surface-bg: #0F172A;
+  --color-surface-card: #1E293B;
+  --color-surface-border: #334155;
+  --color-surface-text-primary: #F8FAFC;
+  --color-surface-text-muted: #94A3B8;
+}
+
+/* 1. Emerald Theme (الأخضر الإسلامي: Distinct Soft Emerald Green Tint) */
+html.emerald,
+html.emerald-theme,
+[data-theme="emerald"] {
+  --bg: #E8F5E9;
+  --surface: #FFFFFF;
+  --surface-2: #D7EDE0;
+  --surface-muted: #D7EDE0;
+  --surface-soft: rgba(18, 63, 53, 0.06);
+  --border: #C8E6C9;
+  --border-subtle: #DCEFE0;
+  --border-strong: #047857;
+  --text: #123F35;
+  --text-muted: #3D6B5E;
+  --text-faint: #4A7266;
+  --asma-name: #123F35;
+  --asma-meaning: #26312D;
+  --asma-ref: #065F46;
+  --asma-ref-bg: #E2F2E9;
+  --asma-num-bg: #D7EDE0;
+  --asma-num-fg: #123F35;
+  --primary: #047857;
+  --primary-hover: #065F46;
+  --on-primary: #FFFFFF;
+  --accent: #8A6520;
+  --accent-fg: #8A6520;
+  --accent-soft: rgba(216, 189, 123, 0.22);
+  --accent-soft-text: #8A6520;
+  --hero-start: #123F35;
+  --hero-via: #164E41;
+  --hero-end: #0D3028;
+  --hero-bg: linear-gradient(135deg, #123F35 0%, #164E41 50%, #0D3028 100%);
+  --on-hero: #FAF4EB;
+  --on-hero-muted: #D1FAE5;
+  --hero-border: rgba(216, 189, 123, 0.35);
+  --hero-pill-bg: rgba(29, 91, 77, 0.72);
+  --hero-pill-border: rgba(216, 189, 123, 0.32);
+  --hero-pill-text: #FAF4EB;
+  --nav-bg: #FAF6EE;
+  --nav-border: #E8DECF;
+  --nav-active-bg: #EADBCC;
+  --nav-active-fg: #123F35;
+  --nav-active-border: rgba(216, 189, 123, 0.45);
+  --toolbar-bg: #FFFDF5;
+  --toolbar-border: #E8DECF;
+  --quran-chrome-bg: #F7F4EB;
+  --icon-tile-bg: #EADBCC;
+  --icon-fg: #123F35;
+  --icon-tile-primary-bg: #123F35;
+  --icon-tile-primary-fg: #D8BD7B;
+  --success: #047857;
+  --success-soft: rgba(16, 185, 129, 0.2);
+  --success-soft-text: #065F46;
+  --warning: #B45309;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --warning-soft-text: #92400E;
+  --danger: #B91C1C;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --danger-soft-text: #991B1B;
+  --focus-ring: #123F35;
+  --heat-0: #E2ECE5;
+  --heat-1: #A7F3D0;
+  --heat-2: #34D399;
+  --heat-3: #059669;
+  --heat-4: #123F35;
+  --heat-border: #C8E6C9;
+  --badge-bg: #EADBCC;
+  --badge-text: #123F35;
+  --badge-border: rgba(216, 189, 123, 0.4);
+  --splash-bg: #123F35;
+
+  --color-brand-primary: #047857;
+  --color-brand-primary-hover: #065F46;
+  --color-brand-accent: #D8BD7B;
+  --color-surface-bg: #E8F5E9;
+  --color-surface-card: #FFFFFF;
+  --color-surface-border: #C8E6C9;
+  --color-surface-text-primary: #123F35;
+  --color-surface-text-muted: #3D6B5E;
+}
+
+/* 2. Dark Theme (داكن مريح: Default Deep Charcoal Navy & Dark Slate) */
+html.dark,
+[data-theme="dark"] {
+  --bg: #0F172A;
+  --surface: #1E293B;
+  --surface-2: #0F172A;
+  --surface-muted: #0F172A;
+  --surface-soft: rgba(16, 185, 129, 0.1);
+  --border: #334155;
+  --border-subtle: #1E2D4A;
+  --border-strong: #10B981;
+  --text: #F8FAFC;
+  --text-muted: #94A3B8;
+  --text-faint: #94A3B8;
+  --asma-name: #F8FAFC;
+  --asma-meaning: #E2E8F0;
+  --asma-ref: #6EE7B7;
+  --asma-ref-bg: #143330;
+  --asma-num-bg: #143330;
+  --asma-num-fg: #6EE7B7;
+  --primary: #10B981;
+  --primary-hover: #059669;
+  --on-primary: #042F22;
+  --accent: #34D399;
+  --accent-fg: #34D399;
+  --accent-soft: rgba(16, 185, 129, 0.18);
+  --accent-soft-text: #6EE7B7;
+  --hero-start: #123F35;
+  --hero-via: #164E41;
+  --hero-end: #0D3028;
+  --hero-bg: linear-gradient(135deg, #123F35 0%, #164E41 50%, #0D3028 100%);
+  --on-hero: #FAF4EB;
+  --on-hero-muted: #D1FAE5;
+  --hero-border: rgba(216, 189, 123, 0.35);
+  --hero-pill-bg: rgba(29, 91, 77, 0.72);
+  --hero-pill-border: rgba(216, 189, 123, 0.32);
+  --hero-pill-text: #FAF4EB;
+  --nav-bg: #0B1325;
+  --nav-border: #1E2D4A;
+  --nav-active-bg: #15223E;
+  --nav-active-fg: #34D399;
+  --nav-active-border: rgba(16, 185, 129, 0.35);
+  --toolbar-bg: #0F1A30;
+  --toolbar-border: #1E2D4A;
+  --quran-chrome-bg: #0B1325;
+  --icon-tile-bg: #15223E;
+  --icon-fg: #34D399;
+  --icon-tile-primary-bg: #059669;
+  --icon-tile-primary-fg: #FAF4EB;
+  --success: #34D399;
+  --success-soft: rgba(16, 185, 129, 0.2);
+  --success-soft-text: #6EE7B7;
+  --warning: #FBBF24;
+  --warning-soft: rgba(245, 158, 11, 0.18);
+  --warning-soft-text: #FCD34D;
+  --danger: #F87171;
+  --danger-soft: rgba(239, 68, 68, 0.18);
+  --danger-soft-text: #FCA5A5;
+  --focus-ring: #34D399;
+  --heat-0: #15223E;
+  --heat-1: #064E3B;
+  --heat-2: #047857;
+  --heat-3: #10B981;
+  --heat-4: #34D399;
+  --heat-border: #1E2D4A;
+  --badge-bg: #15223E;
+  --badge-text: #6EE7B7;
+  --badge-border: rgba(16, 185, 129, 0.35);
+  --splash-bg: #123F35;
+
+  --color-brand-primary: #10B981;
+  --color-brand-primary-hover: #059669;
+  --color-brand-accent: #34D399;
+  --color-surface-bg: #0F172A;
+  --color-surface-card: #1E293B;
+  --color-surface-border: #334155;
+  --color-surface-text-primary: #F8FAFC;
+  --color-surface-text-muted: #94A3B8;
+}
+
+/* 3. Gold & Black Theme (ذهبي وأسود: Near-Black Charcoal + Rich Gold) */
+html.gold-theme,
+[data-theme="gold"] {
+  --bg: #121214;
+  --surface: #1B1B1F;
+  --surface-2: #25252A;
+  --surface-muted: #25252A;
+  --surface-soft: rgba(245, 197, 66, 0.08);
+  --border: rgba(245, 197, 66, 0.35);
+  --border-subtle: rgba(245, 197, 66, 0.22);
+  --border-strong: #F5C542;
+  --text: #F5F1E6;
+  --text-muted: #A9A295;
+  --text-faint: #A9A295;
+  --asma-name: #F5F1E6;
+  --asma-meaning: #D6D0C4;
+  --asma-ref: #F5C542;
+  --asma-ref-bg: #2E2818;
+  --asma-num-bg: #2E2818;
+  --asma-num-fg: #F5C542;
+  --primary: #F5C542;
+  --primary-hover: #FAD364;
+  --on-primary: #17120A;
+  --accent: #F5C542;
+  --accent-fg: #F5C542;
+  --accent-soft: rgba(245, 197, 66, 0.14);
+  --accent-soft-text: #F5C542;
+  --hero-start: #F5C542;
+  --hero-via: #E8B93C;
+  --hero-end: #D9A736;
+  --hero-bg: linear-gradient(135deg, #F5C542 0%, #E8B93C 50%, #D9A736 100%);
+  --on-hero: #17120A;
+  --on-hero-muted: #3A2C0E;
+  --hero-border: rgba(245, 197, 66, 0.65);
+  --hero-pill-bg: rgba(23, 18, 10, 0.14);
+  --hero-pill-border: rgba(23, 18, 10, 0.28);
+  --hero-pill-text: #17120A;
+  --nav-bg: #161619;
+  --nav-border: rgba(245, 197, 66, 0.28);
+  --nav-active-bg: rgba(245, 197, 66, 0.16);
+  --nav-active-fg: #F5C542;
+  --nav-active-border: rgba(245, 197, 66, 0.45);
+  --toolbar-bg: #1B1B1F;
+  --toolbar-border: rgba(245, 197, 66, 0.35);
+  --quran-chrome-bg: #121214;
+  --icon-tile-bg: rgba(245, 197, 66, 0.12);
+  --icon-fg: #F5C542;
+  --icon-tile-primary-bg: #F5C542;
+  --icon-tile-primary-fg: #17120A;
+  --success: #34D399;
+  --success-soft: rgba(52, 211, 153, 0.16);
+  --success-soft-text: #6EE7B7;
+  --warning: #F5C542;
+  --warning-soft: rgba(245, 197, 66, 0.15);
+  --warning-soft-text: #FCD34D;
+  --danger: #F87171;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --danger-soft-text: #FCA5A5;
+  --focus-ring: #F5C542;
+  --heat-0: #25252A;
+  --heat-1: #5B4716;
+  --heat-2: #9C7922;
+  --heat-3: #D9A736;
+  --heat-4: #F5C542;
+  --heat-border: rgba(245, 197, 66, 0.28);
+  --badge-bg: #25252A;
+  --badge-text: #F5C542;
+  --badge-border: rgba(245, 197, 66, 0.38);
+  --splash-bg: #121214;
+
+  --color-brand-primary: #F5C542;
+  --color-brand-primary-hover: #FAD364;
+  --color-brand-accent: #D9A736;
+  --color-surface-bg: #121214;
+  --color-surface-card: #1B1B1F;
+  --color-surface-border: rgba(245, 197, 66, 0.35);
+  --color-surface-text-primary: #F5F1E6;
+  --color-surface-text-muted: #A9A295;
+}
+
+/* 4. Warm Cream / بيج دافئ (Warm Sand / Cream Paper & Soft Off-White) */
+html.warm-cream,
+html.paper-theme,
+[data-theme="warm-cream"] {
+  --bg: #F4EBD9;
+  --surface: #FFFDF7;
+  --surface-2: #EADDC7;
+  --surface-muted: #EADDC7;
+  --surface-soft: rgba(139, 94, 60, 0.08);
+  --border: #DFD1B8;
+  --border-subtle: #EAE0CE;
+  --border-strong: #8B5E3C;
+  --text: #20202D;
+  --text-muted: #6B6359;
+  --text-faint: #6B6359;
+  --asma-name: #20202D;
+  --asma-meaning: #3D3832;
+  --asma-ref: #6E4523;
+  --asma-ref-bg: #EFE2CD;
+  --asma-num-bg: #EADDC7;
+  --asma-num-fg: #6E4523;
+  --primary: #8B5E3C;
+  --primary-hover: #734828;
+  --on-primary: #FFFFFF;
+  --accent: #7A4E22;
+  --accent-fg: #7A4E22;
+  --accent-soft: rgba(194, 132, 75, 0.2);
+  --accent-soft-text: #8B5E3C;
+  --hero-start: #123F35;
+  --hero-via: #164E41;
+  --hero-end: #0D3028;
+  --hero-bg: linear-gradient(135deg, #123F35 0%, #164E41 50%, #0D3028 100%);
+  --on-hero: #FAF4EB;
+  --on-hero-muted: #D1FAE5;
+  --hero-border: rgba(216, 189, 123, 0.35);
+  --hero-pill-bg: rgba(29, 91, 77, 0.72);
+  --hero-pill-border: rgba(216, 189, 123, 0.32);
+  --hero-pill-text: #FAF4EB;
+  --nav-bg: #FAF6EE;
+  --nav-border: #DFD1B8;
+  --nav-active-bg: #EADDC7;
+  --nav-active-fg: #8B5E3C;
+  --nav-active-border: rgba(194, 132, 75, 0.45);
+  --toolbar-bg: #FFFDF5;
+  --toolbar-border: #DFD1B8;
+  --quran-chrome-bg: #F7F4EB;
+  --icon-tile-bg: #EADDC7;
+  --icon-fg: #8B5E3C;
+  --icon-tile-primary-bg: #8B5E3C;
+  --icon-tile-primary-fg: #FFFDF7;
+  --success: #047857;
+  --success-soft: rgba(16, 185, 129, 0.15);
+  --success-soft-text: #065F46;
+  --warning: #B45309;
+  --warning-soft: rgba(194, 132, 75, 0.2);
+  --warning-soft-text: #7A4E22;
+  --danger: #B91C1C;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --danger-soft-text: #991B1B;
+  --focus-ring: #8B5E3C;
+  --heat-0: #EAE0CE;
+  --heat-1: #DFC8A6;
+  --heat-2: #C2844B;
+  --heat-3: #8B5E3C;
+  --heat-4: #5C3B22;
+  --heat-border: #DFD1B8;
+  --badge-bg: #EADDC7;
+  --badge-text: #8B5E3C;
+  --badge-border: rgba(194, 132, 75, 0.4);
+  --splash-bg: #123F35;
+
+  --color-brand-primary: #8B5E3C;
+  --color-brand-primary-hover: #734828;
+  --color-brand-accent: #C2844B;
+  --color-surface-bg: #F4EBD9;
+  --color-surface-card: #FFFDF7;
+  --color-surface-border: #DFD1B8;
+  --color-surface-text-primary: #20202D;
+  --color-surface-text-muted: #6B6359;
 }
 
 @layer base {
@@ -278,6 +596,8 @@ html.dark {
 
   body {
     font-family: 'Tajawal', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
   }
 }
 
@@ -285,48 +605,84 @@ html.dark {
   overflow-x: clip;
 }
 
-html.emerald-theme body {
-  background-color: var(--color-surface-bg);
+html.emerald body,
+html.emerald-theme body,
+[data-theme="emerald"] body,
+body.emerald,
+body.emerald-theme {
+  background-color: var(--bg);
+  color: var(--text);
 }
 
-html.light body {
-  background-color: var(--color-surface-bg);
+html.warm-cream body,
+html.paper-theme body,
+[data-theme="warm-cream"] body,
+body.warm-cream,
+body.paper-theme {
+  background-color: var(--bg);
+  color: var(--text);
 }
 
-html.dark body {
-  background-color: var(--color-surface-bg);
-  color: var(--color-surface-text-primary);
+html.dark body,
+[data-theme="dark"] body,
+body.dark {
+  background-color: var(--bg);
+  color: var(--text);
 }
 
-/* Themed Scrollbar for Assistant Chat: exactly one vertical scroll area, no native white scrollbar */
-.assistant-chat-scroll {
+html.gold-theme body,
+[data-theme="gold"] body,
+body.gold-theme {
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+/* Global Themed Scrollbar Utility for Modals & Sheets */
+.themed-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
-.assistant-chat-scroll::-webkit-scrollbar {
+.themed-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-.assistant-chat-scroll::-webkit-scrollbar-track {
+.themed-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
-.assistant-chat-scroll::-webkit-scrollbar-thumb {
+.themed-scroll::-webkit-scrollbar-thumb {
   background-color: var(--border);
   border-radius: 9999px;
 }
-.assistant-chat-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-brand-primary);
+.themed-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-muted);
 }
 
 /* Subtle spiritual atmosphere utilities */
 .spiritual-card {
-  background-color: var(--color-surface-card);
-  border: 1px solid var(--color-surface-border);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
   box-shadow: 0 2px 8px -2px rgba(18, 63, 53, 0.04);
 }
 
 html.dark .spiritual-card {
-  box-shadow: 0 4px 14px -3px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 12px -3px rgba(0, 0, 0, 0.35);
+}
+
+html.gold-theme .spiritual-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+html.gold-theme header,
+html.gold-theme nav {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.gold-theme .animate-spiritual-glow {
+  animation: none !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
 .font-amiri {
@@ -420,11 +776,9 @@ tajweed.idgham_wo_ghunnah,
 
 /* Traditional Quranic Verse End Rosette Marker */
 .quran-ayah-marker {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
+  white-space: nowrap;
   vertical-align: middle;
-  margin: 0 0.3em;
   line-height: 1;
   user-select: none;
   transform: translateY(-0.08em);
@@ -504,17 +858,15 @@ span.end,
   border-radius: 1px;
 }
 
-/* Subtle Realistic Physical Quran Page-Turn Animations */
+/* Subtle Realistic Physical Quran Page-Turn Animations (Zero Filter/Drop-Shadow - B2) */
 @keyframes quranPageExitNext {
   0% {
     transform: perspective(1400px) rotateY(0deg) translateX(0) scale(1);
     opacity: 1;
-    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
   }
   100% {
     transform: perspective(1400px) rotateY(-8deg) translateX(18px) scale(0.994);
     opacity: 0.92;
-    filter: drop-shadow(-6px 4px 12px rgba(38, 49, 45, 0.12)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.08));
   }
 }
 
@@ -522,12 +874,10 @@ span.end,
   0% {
     transform: perspective(1400px) rotateY(4deg) translateX(-12px) scale(0.994);
     opacity: 0.94;
-    filter: drop-shadow(4px 4px 10px rgba(38, 49, 45, 0.1)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.06));
   }
   100% {
     transform: perspective(1400px) rotateY(0deg) translateX(0) scale(1);
     opacity: 1;
-    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
   }
 }
 
@@ -535,12 +885,10 @@ span.end,
   0% {
     transform: perspective(1400px) rotateY(0deg) translateX(0) scale(1);
     opacity: 1;
-    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
   }
   100% {
     transform: perspective(1400px) rotateY(8deg) translateX(-18px) scale(0.994);
     opacity: 0.92;
-    filter: drop-shadow(6px 4px 12px rgba(38, 49, 45, 0.12)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.08));
   }
 }
 
@@ -548,12 +896,10 @@ span.end,
   0% {
     transform: perspective(1400px) rotateY(-4deg) translateX(12px) scale(0.994);
     opacity: 0.94;
-    filter: drop-shadow(-4px 4px 10px rgba(38, 49, 45, 0.1)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.06));
   }
   100% {
     transform: perspective(1400px) rotateY(0deg) translateX(0) scale(1);
     opacity: 1;
-    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
   }
 }
 
@@ -561,26 +907,26 @@ span.end,
   animation: quranPageExitNext 140ms cubic-bezier(0.35, 0, 0.25, 1) forwards;
   pointer-events: none;
   transform-origin: right center;
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
 }
 
 .animate-quran-enter-next {
   animation: quranPageEnterNext 150ms cubic-bezier(0.15, 0.8, 0.35, 1) forwards;
   transform-origin: right center;
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
 }
 
 .animate-quran-exit-prev {
   animation: quranPageExitPrev 140ms cubic-bezier(0.35, 0, 0.25, 1) forwards;
   pointer-events: none;
   transform-origin: left center;
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
 }
 
 .animate-quran-enter-prev {
   animation: quranPageEnterPrev 150ms cubic-bezier(0.15, 0.8, 0.35, 1) forwards;
   transform-origin: left center;
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -590,6 +936,8 @@ span.end,
   .animate-quran-enter-prev,
   .animate-quran-flip-forward,
   .animate-quran-flip-backward,
+  .animate-quran-simple-next,
+  .animate-quran-simple-prev,
   .animate-quran-reveal,
   .animate-quran-cover {
     animation: none !important;
@@ -600,7 +948,11 @@ span.end,
 }
 
 /* ==========================================================================
-   PHASE 2D: REALISTIC TWO-LAYER MUSHAF PAGE-FLIP 3D STAGE & KEYFRAMES
+   PHASE 2D: COMPOSITOR-FRIENDLY MUSHAF PAGE-FLIP 3D STAGE & KEYFRAMES (B2)
+   - Zero filter / drop-shadow / backdrop-filter / brightness
+   - Animates ONLY transform on page layers and opacity on lighting overlays
+   - 260ms duration with cubic-bezier(0.2, 0.7, 0.2, 1)
+   - contain: layout paint on both layers
    ========================================================================== */
 
 /* 3D Perspective Stage Container */
@@ -619,6 +971,7 @@ span.end,
   z-index: 10;
   pointer-events: none;
   user-select: none;
+  contain: layout paint;
 }
 
 /* Turning Sheet (Lifts and rotates around RTL spine) */
@@ -630,9 +983,13 @@ span.end,
   z-index: 20;
   transform-style: preserve-3d;
   transform-origin: right center; /* RTL Spine Anchor */
-  will-change: transform;
   pointer-events: none;
   user-select: none;
+  contain: layout paint;
+}
+
+.quran-turning-sheet.is-animating {
+  will-change: transform;
 }
 
 /* Front Face of Turning Sheet (The actual page content) */
@@ -664,92 +1021,118 @@ span.end,
   box-shadow: inset 8px 0 20px -4px rgba(18, 63, 53, 0.12), inset -2px 0 8px -2px rgba(216, 189, 123, 0.08);
 }
 
-/* Forward Page Turn Keyframe (Next Page - Current sheet lifts from left and rotates toward right spine) */
+/* Forward Page Turn Keyframe: Only transform & opacity */
 @keyframes quranFlipForward {
   0% {
-    transform: perspective(1600px) rotateY(0deg) translateZ(0);
-    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
+    transform: perspective(1600px) rotateY(0deg);
     opacity: 1;
   }
   35% {
-    transform: perspective(1600px) rotateY(45deg) translateZ(14px);
-    filter: drop-shadow(-8px 6px 16px rgba(38, 49, 45, 0.16)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.1));
+    transform: perspective(1600px) rotateY(45deg);
     opacity: 1;
   }
   75% {
-    transform: perspective(1600px) rotateY(95deg) translateZ(6px);
-    filter: drop-shadow(-4px 4px 10px rgba(38, 49, 45, 0.12));
-    opacity: 0.96;
+    transform: perspective(1600px) rotateY(95deg);
+    opacity: 0.98;
   }
   100% {
-    transform: perspective(1600px) rotateY(120deg) translateZ(0);
-    filter: drop-shadow(-1px 2px 4px rgba(38, 49, 45, 0.04));
-    opacity: 0.85;
+    transform: perspective(1600px) rotateY(120deg);
+    opacity: 0.9;
   }
 }
 
-/* Backward Page Turn Keyframe (Prev Page - Target sheet swings from right spine down to cover current page) */
+/* Backward Page Turn Keyframe: Only transform & opacity */
 @keyframes quranFlipBackward {
   0% {
-    transform: perspective(1600px) rotateY(110deg) translateZ(0);
-    filter: drop-shadow(-1px 2px 4px rgba(38, 49, 45, 0.04));
-    opacity: 0.85;
+    transform: perspective(1600px) rotateY(120deg);
+    opacity: 0.9;
   }
   25% {
-    transform: perspective(1600px) rotateY(85deg) translateZ(6px);
-    filter: drop-shadow(-4px 4px 10px rgba(38, 49, 45, 0.12));
-    opacity: 0.96;
+    transform: perspective(1600px) rotateY(95deg);
+    opacity: 0.98;
   }
   65% {
-    transform: perspective(1600px) rotateY(35deg) translateZ(14px);
-    filter: drop-shadow(-8px 6px 16px rgba(38, 49, 45, 0.16)) drop-shadow(0 2px 4px rgba(216, 189, 123, 0.1));
+    transform: perspective(1600px) rotateY(45deg);
     opacity: 1;
   }
   100% {
-    transform: perspective(1600px) rotateY(0deg) translateZ(0);
-    filter: drop-shadow(0 2px 6px rgba(18, 63, 53, 0.05));
+    transform: perspective(1600px) rotateY(0deg);
     opacity: 1;
   }
 }
 
-/* Underlying Page Dynamic Shading (Shadow fades as top sheet lifts away) */
+/* Simple Mode Keyframes (Slide + Fade, 180ms) */
+@keyframes quranSlideFadeNext {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-35px);
+    opacity: 0;
+  }
+}
+
+@keyframes quranSlideFadePrev {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(35px);
+    opacity: 0;
+  }
+}
+
+/* Underlying Page Shading: static overlay animating opacity only */
 @keyframes quranUnderlyingReveal {
   0% {
-    filter: brightness(0.92) contrast(1.03);
+    opacity: 0.25;
   }
   100% {
-    filter: brightness(1) contrast(1);
+    opacity: 0;
   }
 }
 
-/* Underlying Page Dynamic Shading (Shadow deepens as sheet lands on it) */
 @keyframes quranUnderlyingCover {
   0% {
-    filter: brightness(1) contrast(1);
+    opacity: 0;
   }
   100% {
-    filter: brightness(0.92) contrast(1.03);
+    opacity: 0.25;
   }
 }
 
 .animate-quran-flip-forward {
-  animation: quranFlipForward 300ms cubic-bezier(0.35, 0, 0.25, 1) forwards;
-  will-change: transform, filter;
+  animation: quranFlipForward 260ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  will-change: transform;
   pointer-events: none;
 }
 
 .animate-quran-flip-backward {
-  animation: quranFlipBackward 300ms cubic-bezier(0.25, 0.8, 0.35, 1) forwards;
-  will-change: transform, filter;
+  animation: quranFlipBackward 260ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.animate-quran-simple-next {
+  animation: quranSlideFadeNext 180ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.animate-quran-simple-prev {
+  animation: quranSlideFadePrev 180ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  will-change: transform, opacity;
   pointer-events: none;
 }
 
 .animate-quran-reveal {
-  animation: quranUnderlyingReveal 300ms ease-out forwards;
+  animation: quranUnderlyingReveal 260ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
 }
 
 .animate-quran-cover {
-  animation: quranUnderlyingCover 300ms ease-in forwards;
+  animation: quranUnderlyingCover 260ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
 }
 
 /* ==========================================================================
@@ -866,12 +1249,44 @@ span.end,
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .animate-screen-fade {
-  animation: screenFadeIn 220ms ease-out forwards;
+  animation: screenFadeIn 220ms ease-out;
+}
+
+@keyframes storyPageEnterNext {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes storyPageEnterPrev {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.story-page-enter-next {
+  animation: storyPageEnterNext 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+.story-page-enter-prev {
+  animation: storyPageEnterPrev 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -882,7 +1297,10 @@ span.end,
   .animate-sparkle-float-2,
   .animate-sparkle-float-3,
   .milestone-shimmer-bg,
-  .animate-screen-fade {
+  .animate-screen-fade,
+  .story-page-enter-next,
+  .story-page-enter-prev {
     animation: none !important;
   }
 }
+

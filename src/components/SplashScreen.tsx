@@ -37,7 +37,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       aria-live="polite"
       aria-label={isAr ? 'جاري تهيئة تطبيق ثبات' : 'Initializing Thabat application'}
       dir={isAr ? 'rtl' : 'ltr'}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-between p-6 sm:p-10 select-none overflow-hidden transition-opacity duration-300 ease-out bg-[#123F35] text-[#F4EBDD] ${
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-between p-6 sm:p-10 select-none overflow-hidden transition-opacity duration-300 ease-out bg-[var(--splash-bg,#123F35)] text-[#F4EBDD] ${
         isExiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >

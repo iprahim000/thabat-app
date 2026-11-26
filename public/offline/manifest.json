@@ -1,0 +1,153 @@
+{
+  "version": "2.0.0",
+  "fetchDate": "2026-11-01T18:39:17.956Z",
+  "sourceUrls": [
+    "https://api.quran.com/api/v4/quran/verses/uthmani_tajweed",
+    "https://api.quran.com/api/v4/tafsirs/{id}/by_chapter",
+    "https://api.quran.com/api/v4/quran/translations/{id}"
+  ],
+  "summary": {
+    "totalFiles": 1745,
+    "totalBytes": 47770854,
+    "totalBytesFormatted": "45.56 MB",
+    "totalVerses": 6236,
+    "largestFile": "tafsir/ibn-kathir/2.json",
+    "largestFileBytes": 2135168
+  },
+  "quranPages": {
+    "fileCount": 604,
+    "totalVerses": 6236,
+    "totalBytes": 4285534,
+    "sha256": "4f9f0ac498b6c466c8842aeb02703745de96c08d73acacc89ad357da1c9ee779",
+    "apiEndpoint": "https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?page_number={page}"
+  },
+  "tafsir_muyassar": {
+    "id": 16,
+    "slug": "muyassar",
+    "name": "Al-Tafsir Al-Muyassar",
+    "fileCount": 114,
+    "totalSurahs": 114,
+    "totalAyahs": 6236,
+    "totalBytes": 3006202,
+    "sha256": "784dd1f84db484980cbe1dc95cc5387b2250c19dc09c58a0f2ec4fda7d6a9aea",
+    "apiEndpoint": "https://api.quran.com/api/v4/tafsirs/16/by_chapter"
+  },
+  "tafsirMuyassar": {
+    "fileCount": 114,
+    "totalSurahs": 114,
+    "totalAyahs": 6236,
+    "totalBytes": 3006202
+  },
+  "tafsir_ibn_kathir": {
+    "id": 14,
+    "slug": "ibn-kathir",
+    "name": "Tafsir Ibn Kathir",
+    "fileCount": 114,
+    "totalSurahs": 114,
+    "totalAyahs": 6236,
+    "totalBytes": 16539121,
+    "sha256": "032c79de713abee57274c6484c340431a9357ef2f5a88a2328c28f4f14a9398b",
+    "apiEndpoint": "https://api.quran.com/api/v4/tafsirs/14/by_chapter"
+  },
+  "tafsir_saadi": {
+    "id": 91,
+    "slug": "saadi",
+    "name": "Tafsir Al-Sa'di",
+    "fileCount": 114,
+    "totalSurahs": 114,
+    "totalAyahs": 6236,
+    "totalBytes": 6274007,
+    "sha256": "c71db62339c3bca45367ed5e9811e961347532873cc5debc2f67eafa0718fa7e",
+    "apiEndpoint": "https://api.quran.com/api/v4/tafsirs/91/by_chapter"
+  },
+  "tafsir_baghawi": {
+    "id": 94,
+    "slug": "baghawi",
+    "name": "Tafsir Al-Baghawi",
+    "fileCount": 114,
+    "totalSurahs": 114,
+    "totalAyahs": 6236,
+    "totalBytes": 8346825,
+    "sha256": "334ec15b90faa30071f2f697889a3f83d6d659279421a3cf363977580e9b1875",
+    "apiEndpoint": "https://api.quran.com/api/v4/tafsirs/94/by_chapter"
+  },
+  "translation_en": {
+    "id": 20,
+    "slug": "en",
+    "name": "Saheeh International (English)",
+    "fileCount": 114,
+    "totalSurahs": 114,
+    "totalAyahs": 6236,
+    "totalBytes": 987998,
+    "sha256": "7aef6b15edc3dd376e19f513757d1234aca741dd558b6e844314c115973f48a9",
+    "apiEndpoint": "https://api.quran.com/api/v4/quran/translations/20"
+  },
+  "translation_fr": {
+    "id": 31,
+    "slug": "fr",
+    "name": "Muhammad Hamidullah (French)",
+    "fileCount": 114,
+    "totalSurahs": 114,
+    "totalAyahs": 6236,
+    "totalBytes": 1043997,
+    "sha256": "96dd2b5e85d3ff21eae7e83ec292d009c7607625a79f1615f174688ba68d46fb",
+    "apiEndpoint": "https://api.quran.com/api/v4/quran/translations/31"
+  },
+  "translation_tr": {
+    "id": 77,
+    "slug": "tr",
+    "name": "Diyanet (Turkish)",
+    "fileCount": 114,
+    "totalSurahs": 114,
+    "totalAyahs": 6236,
+    "totalBytes": 1083942,
+    "sha256": "40f5fa5b1670935652720eb1929850c0c266fdd0d07e8fe16ba2e5a9e057bb70",
+    "apiEndpoint": "https://api.quran.com/api/v4/quran/translations/77"
+  },
+  "translation_ur": {
+    "id": 234,
+    "slug": "ur",
+    "name": "Fateh Muhammad Jalandhari (Urdu)",
+    "fileCount": 114,
+    "totalSurahs": 114,
+    "totalAyahs": 6236,
+    "totalBytes": 1516146,
+    "sha256": "499784ebadea38534ac144b464b466745124c652b7d6407a4358d6f54c06fa7a",
+    "apiEndpoint": "https://api.quran.com/api/v4/quran/translations/234"
+  },
+  "translation_id": {
+    "id": 134,
+    "slug": "id",
+    "name": "Kemenag (Indonesian)",
+    "fileCount": 114,
+    "totalSurahs": 114,
+    "totalAyahs": 6236,
+    "totalBytes": 1233957,
+    "sha256": "e40e28b8a6b46fb7e06bb2c96594abe4479f2bc7a42239e08d7693705bcd09f9",
+    "apiEndpoint": "https://api.quran.com/api/v4/quran/translations/134"
+  },
+  "translation_ar": {
+    "id": 16,
+    "slug": "ar",
+    "name": "Arabic Meaning (Al-Muyassar)",
+    "fileCount": 114,
+    "totalSurahs": 114,
+    "totalAyahs": 6236,
+    "totalBytes": 2611962,
+    "sha256": "560bd99b58b79dae40a98269a27e457803db6a67c727919cc70e0350b522b26b",
+    "apiEndpoint": "local:tafsir/muyassar"
+  },
+  "searchIndex": {
+    "file": "search/index.json",
+    "totalVerses": 6236,
+    "totalBytes": 841163,
+    "sha256": "dc5689ff93cfa4c3b572e760f85c79d6e98ab2bcf27a226ca13f05dcc3637d46"
+  },
+  "prophetsIndex": {
+    "file": "prophets/index.json",
+    "totalProphets": 25,
+    "totalMatchedVerses": 540,
+    "totalBytes": 27260,
+    "sha256": "ba04dd657ccc71cad7133286db2902c987e9ab6044fdf9a03050577ba8336f34"
+  }
+}

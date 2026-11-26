@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DailyActivity } from '../types';
+import { ModalShell } from './ui/ModalShell';
 
 export interface MilestoneTier {
   days: number;
@@ -208,22 +209,20 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
           STREAK CALENDAR HEADER CARD
           Shows streak counter, milestone progress, and celebration trigger
           ===================================================================== */}
-      <div className="spiritual-card rounded-3xl p-5 sm:p-6 shadow-xs border border-[#E8DECF] dark:border-[#1E2D4A] relative overflow-hidden">
-        {/* Subtle decorative background gradient */}
-        <div className="absolute inset-0 pointer-events-none milestone-shimmer-bg opacity-40 dark:opacity-20" />
+      <div className="spiritual-card rounded-3xl p-5 sm:p-6 shadow-xs border border-[var(--border)] relative overflow-hidden">
+        <div className="absolute inset-0 pointer-events-none milestone-shimmer-bg opacity-30" />
 
         <div className="relative z-10 space-y-4">
-          {/* Header Row: Title & Action Controls */}
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] flex items-center justify-center shadow-xs">
-                <Calendar className="w-5 h-5 text-[#D8BD7B]" />
+              <div className="w-10 h-10 rounded-2xl bg-[var(--icon-tile-primary-bg)] text-[var(--icon-tile-primary-fg)] flex items-center justify-center shadow-xs">
+                <Calendar className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base sm:text-lg font-bold text-[#123F35] dark:text-[#F1F5F9]">
+                <h3 className="text-base sm:text-lg font-bold text-[var(--text)]">
                   {lang === 'ar' ? 'تقويم الثبات والاستمرارية' : 'Habit Streak Calendar'}
                 </h3>
-                <p className="text-xs text-[#5A6D65] dark:text-[#94A3B8]">
+                <p className="text-xs text-[var(--text-muted)]">
                   {lang === 'ar'
                     ? 'رصد التزامك اليومي بالأوراد والطاعات'
                     : 'Track your daily consistency in good deeds'}
@@ -231,25 +230,24 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
               </div>
             </div>
 
-            {/* Streak & Celebration Pill Buttons */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => handleOpenCelebration()}
-                className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl bg-[#FAF6EE] dark:bg-[#15223E] hover:bg-[#EADBCC] dark:hover:bg-[#1E2D4A] border border-[#D8BD7B]/40 text-[#123F35] dark:text-[#D8BD7B] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95"
+                className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-2)] hover:border-[var(--border-strong)] border border-[var(--border)] text-[var(--text)] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95"
                 title={lang === 'ar' ? 'احتفل بالثبات والوسام' : 'Celebrate Milestone'}
                 aria-label={lang === 'ar' ? 'احتفل بالثبات والوسام' : 'Celebrate Milestone'}
               >
-                <Sparkles className="w-4 h-4 text-[#D8BD7B] animate-pulse" />
+                <Sparkles className="w-4 h-4 text-[var(--accent-fg)]" />
                 <span className="hidden sm:inline">
                   {lang === 'ar' ? 'أوسمة الثبات' : 'Milestones'}
                 </span>
               </button>
 
-              <div className="flex items-center gap-1.5 bg-[#123F35] dark:bg-emerald-950/80 text-[#FAF4EB] px-3.5 py-2 rounded-xl text-xs font-bold border border-[#D8BD7B]/40 shadow-xs">
-                <Flame className="w-4 h-4 text-[#D8BD7B] fill-[#D8BD7B]" />
+              <div className="flex items-center gap-1.5 bg-[var(--primary)] text-[var(--on-primary)] px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--border-strong)] shadow-xs">
+                <Flame className="w-4 h-4 fill-current" />
                 <span className="font-mono text-sm">{currentStreak}</span>
-                <span className="text-[11px] text-emerald-100/90">{t('days')}</span>
+                <span className="text-[11px] opacity-90">{t('days')}</span>
               </div>
             </div>
           </div>
@@ -258,19 +256,19 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
               CALENDAR RANGE SWITCHER BUTTONS (7 / 14 / 28 Days)
               Accessible 44px buttons for effortless touch interaction
               ===================================================================== */}
-          <div className="flex items-center justify-between border-b border-[#E8DECF]/70 dark:border-[#1E2D4A] pb-3">
-            <span className="text-xs font-semibold text-[#5A6D65] dark:text-[#94A3B8]">
+          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+            <span className="text-xs font-semibold text-[var(--text-muted)]">
               {lang === 'ar' ? 'الفترة المعروضة:' : 'View range:'}
             </span>
 
-            <div className="inline-flex items-center p-1 bg-[#F4EBDD]/60 dark:bg-[#0B1325] rounded-xl border border-[#E8DECF] dark:border-[#1E2D4A]">
+            <div className="inline-flex items-center p-1 bg-[var(--surface-2)] rounded-xl border border-[var(--border)]">
               <button
                 type="button"
                 onClick={() => setViewMode('7days')}
                 className={`min-h-[44px] min-w-[44px] px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                   viewMode === '7days'
-                    ? 'bg-[#123F35] text-[#FAF4EB] shadow-2xs'
-                    : 'text-[#5A6D65] dark:text-[#94A3B8] hover:text-[#123F35] dark:hover:text-[#FAF4EB]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-2xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {lang === 'ar' ? '7 أيام' : '7 Days'}
@@ -281,8 +279,8 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
                 onClick={() => setViewMode('14days')}
                 className={`min-h-[44px] min-w-[44px] px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                   viewMode === '14days'
-                    ? 'bg-[#123F35] text-[#FAF4EB] shadow-2xs'
-                    : 'text-[#5A6D65] dark:text-[#94A3B8] hover:text-[#123F35] dark:hover:text-[#FAF4EB]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-2xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {lang === 'ar' ? '14 يوماً' : '14 Days'}
@@ -293,8 +291,8 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
                 onClick={() => setViewMode('month')}
                 className={`min-h-[44px] min-w-[44px] px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
                   viewMode === 'month'
-                    ? 'bg-[#123F35] text-[#FAF4EB] shadow-2xs'
-                    : 'text-[#5A6D65] dark:text-[#94A3B8] hover:text-[#123F35] dark:hover:text-[#FAF4EB]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-2xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {lang === 'ar' ? 'شهر' : 'Month'}
@@ -327,54 +325,40 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
                   }`}
                   className={`min-h-[48px] min-w-[44px] flex flex-col items-center justify-between p-1.5 rounded-2xl border transition-all cursor-pointer relative select-none group ${
                     isSelected
-                      ? 'ring-2 ring-[#D8BD7B] border-[#123F35] dark:border-emerald-500 scale-102'
+                      ? 'ring-2 ring-[var(--focus-ring)] border-[var(--border-strong)] scale-102'
                       : ''
                   } ${
                     item.isToday
-                      ? 'bg-[#FAF6EE] dark:bg-[#15223E] border-[#D8BD7B] dark:border-emerald-500/70 shadow-xs'
+                      ? 'bg-[var(--surface-2)] border-[var(--border-strong)] shadow-xs'
                       : item.active
-                      ? 'bg-[#F4EBDD]/50 dark:bg-[#111D35] border-[#D8BD7B]/40 dark:border-emerald-800/40'
-                      : 'bg-white/70 dark:bg-[#0F1A30]/50 border-[#E8DECF] dark:border-[#1E2D4A] opacity-75 hover:opacity-100'
+                      ? 'bg-[var(--surface-soft)] border-[var(--border)]'
+                      : 'bg-[var(--surface)] border-[var(--border-subtle)] opacity-80 hover:opacity-100'
                   }`}
                 >
-                  {/* Today Ring Glow Animation */}
-                  {item.isToday && (
-                    <span className="absolute -inset-0.5 rounded-2xl border border-[#D8BD7B]/50 pointer-events-none animate-pulse-ring" />
-                  )}
-
-                  {/* Day Label (e.g. أثن / Mon) */}
-                  <span className="text-[10px] font-bold text-[#5A6D65] dark:text-[#94A3B8] truncate w-full">
+                  <span className="text-[10px] font-bold text-[var(--text-muted)] truncate w-full">
                     {item.dayLabel}
                   </span>
 
-                  {/* Visual Status Indicator Disc */}
                   <div
                     className={`w-7 h-7 my-1 rounded-xl flex items-center justify-center font-mono text-xs font-bold transition-transform ${
                       item.active
-                        ? 'bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] shadow-xs'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
                         : item.isToday
-                        ? 'bg-[#EADBCC] dark:bg-[#1E2D4A] text-[#123F35] dark:text-emerald-300 border border-dashed border-[#D8BD7B]'
-                        : 'bg-[#FAF6EE] dark:bg-[#15223E] text-[#5A6D65] dark:text-[#94A3B8]'
+                        ? 'bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] border border-dashed border-[var(--border-strong)]'
+                        : 'bg-[var(--heat-0)] text-[var(--text-muted)]'
                     }`}
                   >
-                    {item.active ? (
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                    ) : item.isToday ? (
-                      item.dayNum
-                    ) : (
-                      item.dayNum
-                    )}
+                    {item.active ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : item.dayNum}
                   </div>
 
-                  {/* Bottom Indicator Dot */}
                   <div className="flex items-center gap-0.5">
                     {item.isToday && (
-                      <span className="text-[9px] font-bold text-[#123F35] dark:text-[#D8BD7B]">
+                      <span className="text-[9px] font-bold text-[var(--accent-fg)]">
                         {lang === 'ar' ? 'اليوم' : 'Today'}
                       </span>
                     )}
                     {!item.isToday && item.active && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#123F35] dark:bg-emerald-400" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
                     )}
                   </div>
                 </button>
@@ -387,25 +371,25 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
               Displays details when user clicks any day in the streak calendar
               ===================================================================== */}
           {selectedDay && (
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FAF6EE] dark:bg-[#15223E] border border-[#D8BD7B]/50 dark:border-[#1E2D4A] space-y-2 animate-in fade-in duration-200">
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] space-y-2 animate-in fade-in duration-200">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div
                     className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${
                       selectedDay.active
-                        ? 'bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB]'
-                        : 'bg-[#EADBCC] dark:bg-[#1E2D4A] text-[#5A6D65]'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                        : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)]'
                     }`}
                   >
                     {selectedDay.active ? '✓' : '•'}
                   </div>
                   <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-[#123F35] dark:text-[#F1F5F9]">
+                    <h4 className="text-xs sm:text-sm font-bold text-[var(--text)]">
                       {lang === 'ar'
                         ? `يوم ${selectedDay.dayLabel} (${selectedDay.dateKey})`
                         : `${selectedDay.dayLabel} (${selectedDay.dateKey})`}
                     </h4>
-                    <p className="text-[11px] text-[#5A6D65] dark:text-[#94A3B8]">
+                    <p className="text-[11px] text-[var(--text-muted)]">
                       {selectedDay.active
                         ? lang === 'ar'
                           ? `ما شاء الله! أتممت ${selectedDay.completedTasks} من المهام في هذا اليوم المبارك.`
@@ -420,7 +404,7 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
                 <button
                   type="button"
                   onClick={() => setSelectedDay(null)}
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#5A6D65] hover:text-[#123F35] dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                   aria-label={lang === 'ar' ? 'إغلاق التفاصيل' : 'Close Details'}
                 >
                   <X className="w-4 h-4" />
@@ -433,20 +417,20 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
               MILESTONE PROGRESS INDICATOR
               Visual bar showing progression toward next steadfastness milestone
               ===================================================================== */}
-          <div className="pt-2 border-t border-[#E8DECF]/70 dark:border-[#1E2D4A] space-y-2">
+          <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
             <div className="flex items-center justify-between text-xs font-tajawal">
-              <div className="flex items-center gap-1.5 font-bold text-[#123F35] dark:text-[#F1F5F9]">
-                <Award className="w-4 h-4 text-[#D8BD7B]" />
+              <div className="flex items-center gap-1.5 font-bold text-[var(--text)]">
+                <Award className="w-4 h-4 text-[var(--accent-fg)]" />
                 <span>
                   {lang === 'ar' ? 'الوسام القادم:' : 'Next Milestone:'}{' '}
-                  <span className="text-[#123F35] dark:text-[#D8BD7B]">
+                  <span className="text-[var(--accent-fg)]">
                     {lang === 'ar' ? nextMilestone.titleAr : nextMilestone.titleEn}
                   </span>
                 </span>
                 <span className="text-sm">{nextMilestone.iconName}</span>
               </div>
 
-              <span className="font-mono text-xs font-bold text-[#5A6D65] dark:text-[#94A3B8]">
+              <span className="font-mono text-xs font-bold text-[var(--text-muted)]">
                 {daysToNextMilestone === 0
                   ? lang === 'ar'
                     ? 'مكتمل!'
@@ -457,11 +441,10 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
               </span>
             </div>
 
-            {/* Restrained Gold & Emerald Progress Bar */}
-            <div className="w-full bg-[#EADBCC]/50 dark:bg-[#1E2D4A] h-2.5 rounded-full overflow-hidden p-0.5 border border-[#E8DECF] dark:border-[#1E2D4A]">
+            <div className="w-full bg-[var(--surface-2)] h-2.5 rounded-full overflow-hidden p-0.5 border border-[var(--border-subtle)]">
               <div
                 style={{ width: `${milestoneProgressPercent}%` }}
-                className="h-full bg-gradient-to-r from-[#123F35] via-[#246B5A] to-[#D8BD7B] dark:from-emerald-600 dark:via-teal-400 dark:to-[#D8BD7B] rounded-full transition-all duration-500 shadow-xs"
+                className="h-full bg-[var(--primary)] rounded-full transition-all duration-500 shadow-xs"
               />
             </div>
           </div>
@@ -470,39 +453,37 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
 
       {/* =====================================================================
           DAILY 100% COMPLETION CELEBRATION BANNER
-          Spiritual congratulatory card with custom CSS animations
           ===================================================================== */}
       {isAllDoneToday && (
-        <div className="animate-spiritual-glow rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-[#123F35] via-[#164E41] to-[#0E352B] text-[#FAF4EB] border-2 border-[#D8BD7B] shadow-lg relative overflow-hidden font-tajawal">
-          {/* Subtle floating particle shimmer */}
-          <div className="absolute top-2 start-6 text-[#D8BD7B] animate-sparkle-float-1 pointer-events-none select-none text-base">
+        <div className="animate-spiritual-glow rounded-3xl p-5 sm:p-6 bg-[image:var(--hero-bg)] text-[var(--on-hero)] border-2 border-[var(--hero-border)] shadow-md relative overflow-hidden font-tajawal">
+          <div className="absolute top-2 start-6 text-[var(--on-hero-muted)] animate-sparkle-float-1 pointer-events-none select-none text-base">
             ✦
           </div>
-          <div className="absolute bottom-3 end-8 text-[#D8BD7B] animate-sparkle-float-2 pointer-events-none select-none text-base">
+          <div className="absolute bottom-3 end-8 text-[var(--on-hero-muted)] animate-sparkle-float-2 pointer-events-none select-none text-base">
             ✨
           </div>
-          <div className="absolute top-4 end-1/3 text-[#D8BD7B] animate-sparkle-float-3 pointer-events-none select-none text-sm">
+          <div className="absolute top-4 end-1/3 text-[var(--on-hero-muted)] animate-sparkle-float-3 pointer-events-none select-none text-sm">
             ✦
           </div>
 
           <div className="relative z-10 flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-[#D8BD7B]/20 border border-[#D8BD7B] flex items-center justify-center text-xl shrink-0 shadow-inner">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--hero-pill-bg)] border border-[var(--hero-pill-border)] flex items-center justify-center text-xl shrink-0">
                 🌿
               </div>
               <div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D8BD7B]/30 text-[#FAF4EB] text-[11px] font-bold border border-[#D8BD7B]/40 mb-1">
-                  <Star className="w-3 h-3 fill-[#D8BD7B] text-[#D8BD7B]" />
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--hero-pill-bg)] text-[var(--hero-pill-text)] text-[11px] font-bold border border-[var(--hero-pill-border)] mb-1">
+                  <Star className="w-3 h-3 fill-current" />
                   <span>
                     {lang === 'ar' ? 'إنجاز اليوم مكتمل بحمد الله' : '100% Habits Completed Today'}
                   </span>
                 </div>
-                <h4 className="text-base sm:text-lg font-bold font-amiri leading-snug text-[#FAF4EB]">
+                <h4 className="text-base sm:text-lg font-bold font-amiri leading-snug text-[var(--on-hero)]">
                   {lang === 'ar'
                     ? '«أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ»'
                     : '"The most beloved deed to Allah is the most regular and constant."'}
                 </h4>
-                <p className="text-xs text-emerald-100/90 pt-0.5">
+                <p className="text-xs text-[var(--on-hero-muted)] pt-0.5">
                   {lang === 'ar'
                     ? 'هنيئاً لك إتمام أورادك اليوم، ثباتك مفتاح توفيقك ورضا ربك.'
                     : 'Congratulations on completing your daily habits with steadfast sincerity.'}
@@ -513,9 +494,9 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
             <button
               type="button"
               onClick={() => handleOpenCelebration()}
-              className="min-h-[44px] px-4 py-2 bg-[#D8BD7B] hover:bg-[#B28F42] text-[#123F35] font-bold rounded-xl text-xs shadow-md transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
+              className="min-h-[44px] px-4 py-2 bg-[var(--surface)] hover:bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)] font-bold rounded-xl text-xs shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 text-[var(--accent-fg)]" />
               <span>{lang === 'ar' ? 'استعراض الأوسمة' : 'View Badges'}</span>
             </button>
           </div>
@@ -524,75 +505,58 @@ export const StreakCalendar: React.FC<StreakCalendarProps> = ({ compact = false 
 
       {/* =====================================================================
           SPIRITUAL MILESTONE MODAL / DIALOG
-          Celebrates milestone achievements with gentle, respectful animations
           ===================================================================== */}
-      {showCelebrationModal && celebrationMilestone && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="milestone-title"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          dir={isRTL ? 'rtl' : 'ltr'}
-        >
-          <div className="animate-milestone-pop animate-spiritual-glow bg-white dark:bg-[#111D35] rounded-3xl p-6 sm:p-7 w-full max-w-md border-2 border-[#D8BD7B] shadow-2xl relative overflow-hidden space-y-5 text-center">
-            {/* Shimmer background banner */}
-            <div className="absolute inset-0 milestone-shimmer-bg opacity-30 pointer-events-none" />
-
-            {/* Close button */}
-            <button
-              type="button"
-              onClick={() => setShowCelebrationModal(false)}
-              className="absolute top-4 end-4 min-h-[44px] min-w-[44px] flex items-center justify-center text-[#5A6D65] hover:text-[#123F35] dark:text-slate-400 dark:hover:text-slate-100 rounded-xl cursor-pointer transition-colors"
-              aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            {/* Milestone Badge Symbol */}
-            <div className="relative mx-auto w-20 h-20 rounded-3xl bg-[#FAF6EE] dark:bg-[#15223E] border-2 border-[#D8BD7B] flex items-center justify-center text-4xl shadow-md">
+      <ModalShell
+        open={Boolean(showCelebrationModal && celebrationMilestone)}
+        onClose={() => setShowCelebrationModal(false)}
+        variant="sheet"
+        maxWidthClass="max-w-md"
+        dir={isRTL ? 'rtl' : 'ltr'}
+        title={
+          <div className="flex items-center gap-2">
+            <span className="text-xl">{celebrationMilestone?.iconName}</span>
+            <span className="font-bold text-sm sm:text-base text-[var(--text)]">
+              {lang === 'ar' ? celebrationMilestone?.titleAr : celebrationMilestone?.titleEn}
+            </span>
+          </div>
+        }
+        bodyClassName="p-5 sm:p-6 space-y-4 text-center"
+        footer={
+          <button
+            type="button"
+            onClick={() => setShowCelebrationModal(false)}
+            className="w-full min-h-[44px] py-2.5 px-4 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold rounded-xl text-xs shadow-xs cursor-pointer transition-all active:scale-95"
+          >
+            {lang === 'ar' ? 'الحمد لله • متابعة الثبات' : 'Alhamdulillah • Continue'}
+          </button>
+        }
+      >
+        {celebrationMilestone && (
+          <>
+            <div className="relative mx-auto w-20 h-20 rounded-3xl bg-[var(--surface-2)] border-2 border-[var(--border-strong)] flex items-center justify-center text-4xl shadow-md animate-milestone-pop">
               <span className="animate-bounce select-none">{celebrationMilestone.iconName}</span>
-              <span className="absolute -inset-1 rounded-3xl border border-[#D8BD7B]/60 animate-pulse-ring pointer-events-none" />
             </div>
 
-            {/* Badge Tier & Title */}
             <div className="space-y-1">
-              <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#EADBCC] dark:bg-[#1E2D4A] text-[#123F35] dark:text-[#D8BD7B] border border-[#D8BD7B]/40">
+              <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[var(--badge-bg)] text-[var(--badge-text)] border border-[var(--badge-border)]">
                 {celebrationMilestone.badgeLevel}
               </span>
-              <h3
-                id="milestone-title"
-                className="text-xl sm:text-2xl font-bold text-[#123F35] dark:text-[#F1F5F9] font-amiri"
-              >
-                {lang === 'ar' ? celebrationMilestone.titleAr : celebrationMilestone.titleEn}
-              </h3>
-              <p className="text-xs font-mono font-bold text-[#D8BD7B] dark:text-[#D8BD7B]">
+              <p className="text-xs font-mono font-bold text-[var(--accent-fg)]">
                 {celebrationMilestone.days} {t('streakDays')}
               </p>
             </div>
 
-            {/* Description & Prophetic Reflection */}
-            <div className="p-4 rounded-2xl bg-[#FAF6EE] dark:bg-[#0B1325] border border-[#E8DECF] dark:border-[#1E2D4A] space-y-2">
-              <p className="text-xs text-[#152A23] dark:text-[#E2E8F0] leading-relaxed">
+            <div className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] space-y-2">
+              <p className="text-xs text-[var(--text)] leading-relaxed">
                 {lang === 'ar' ? celebrationMilestone.descAr : celebrationMilestone.descEn}
               </p>
-              <p className="text-xs font-amiri font-bold text-[#123F35] dark:text-[#D8BD7B] pt-1 border-t border-[#E8DECF]/60 dark:border-[#1E2D4A]">
+              <p className="text-xs font-amiri font-bold text-[var(--accent-fg)] pt-1 border-t border-[var(--border-subtle)]">
                 «وَإِنَّ أَحَبَّ الأَعْمَالِ إِلَى اللَّهِ مَا دَامَ عَلَيْهِ صَاحِبُهُ»
               </p>
             </div>
-
-            {/* Action Buttons */}
-            <div className="flex gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowCelebrationModal(false)}
-                className="flex-1 min-h-[44px] py-2.5 px-4 bg-[#123F35] hover:bg-[#195447] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-[#FAF4EB] font-bold rounded-xl text-xs shadow-xs cursor-pointer transition-all active:scale-95"
-              >
-                {lang === 'ar' ? 'الحمد لله • متابعة الثبات' : 'Alhamdulillah • Continue'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </ModalShell>
     </div>
   );
 };

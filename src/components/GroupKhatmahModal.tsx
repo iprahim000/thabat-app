@@ -49,6 +49,7 @@ import { triggerSuccessHaptic, triggerSelectionHaptic } from '../lib/haptics';
 import { generatePureSvgQrCode, generateWhatsAppKhatmahInvite } from '../lib/khatmahShare';
 import { StoryCardExporter, StoryPayload } from './StoryCardExporter';
 import { QrCode, Camera } from 'lucide-react';
+import { ModalShell } from './ui/ModalShell';
 
 interface GroupKhatmahModalProps {
   isOpen: boolean;
@@ -193,7 +194,9 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
     try {
       triggerSelectionHaptic();
       const text = generateKhatmahShareText(khatmah);
-      await navigator.clipboard.writeText(text);
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2500);
       triggerSuccessHaptic();
@@ -205,7 +208,9 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
   const handleCopyDua = async () => {
     try {
       triggerSelectionHaptic();
-      await navigator.clipboard.writeText(FULL_DUA_KHATM_TEXT);
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(FULL_DUA_KHATM_TEXT);
+      }
       setCopiedDua(true);
       setTimeout(() => setCopiedDua(false), 2500);
       triggerSuccessHaptic();
@@ -384,118 +389,109 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="group-khatmah-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in font-tajawal text-slate-800 dark:text-slate-100"
-      dir="rtl"
-    >
-      <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-3xl bg-white dark:bg-[#0B1528] border border-[#D8BD7B]/30 shadow-2xl overflow-hidden">
-        {/* ===================================================================
-            MODAL HEADER
-            =================================================================== */}
-        <div className="p-4 sm:p-6 bg-gradient-to-r from-[#123F35] via-[#164e41] to-[#123F35] text-[#FAF4EB] shrink-0 border-b border-[#D8BD7B]/30">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-12 h-12 rounded-2xl bg-[#D8BD7B]/20 border border-[#D8BD7B]/40 flex items-center justify-center shrink-0 text-[#D8BD7B] shadow-inner">
-                <Users className="w-6 h-6 animate-pulse" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2
-                    id="group-khatmah-title"
-                    className="text-lg sm:text-xl font-bold truncate tracking-wide"
-                  >
-                    {khatmah.title}
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditTitle(khatmah.title);
-                      setEditTargetDate(khatmah.targetDate || '');
-                      setShowEditKhatmahModal(true);
-                    }}
-                    className="p-1 rounded-lg hover:bg-white/10 text-[#D8BD7B] transition-colors cursor-pointer"
-                    title="تعديل اسم الختمة وتاريخها"
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                </div>
-                <p className="text-xs text-[#A7D4C8] truncate">
-                  ختمة جماعية مشتركة · {khatmah.parts.length} جزءاً متفرقاً بين القراء
-                </p>
-              </div>
+    <>
+      <ModalShell
+        open={isOpen}
+        onClose={onClose}
+        variant="sheet"
+        maxWidthClass="max-w-4xl"
+        dir="rtl"
+        titleId="group-khatmah-title"
+        title={
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--icon-tile-bg)] border border-[var(--border)] flex items-center justify-center shrink-0 text-[var(--icon-fg)]">
+              <Users className="w-5 h-5 animate-pulse" />
             </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleStartNewKhatmah}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#FAF4EB] text-xs font-bold transition-all cursor-pointer border border-white/10 active:scale-95"
-                title="إنشاء ختمة جديدة"
-              >
-                <Plus className="w-3.5 h-3.5 text-[#D8BD7B]" />
-                <span>ختمة جديدة</span>
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-[#FAF4EB] transition-colors cursor-pointer active:scale-95"
-                aria-label="إغلاق النافذة"
-              >
-                <X className="w-5 h-5" />
-              </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  id="group-khatmah-title"
+                  className="text-base sm:text-lg font-bold tracking-wide line-clamp-2 break-words text-[var(--text)]"
+                >
+                  {khatmah.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditTitle(khatmah.title);
+                    setEditTargetDate(khatmah.targetDate || '');
+                    setShowEditKhatmahModal(true);
+                  }}
+                  className="p-1 rounded-lg hover:bg-[var(--surface-2)] text-[var(--accent-fg)] transition-colors cursor-pointer shrink-0"
+                  title="تعديل اسم الختمة وتاريخها"
+                >
+                  <Edit2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <p className="text-xs text-[var(--text-muted)] line-clamp-2 break-words">
+                ختمة جماعية مشتركة · {khatmah.parts.length} جزءاً متفرقاً بين القراء
+              </p>
             </div>
           </div>
+        }
+        headerActions={
+          <button
+            type="button"
+            onClick={handleStartNewKhatmah}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all cursor-pointer active:scale-95 shrink-0"
+            title="إنشاء ختمة جديدة"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span className="hidden xs:inline">ختمة جديدة</span>
+          </button>
+        }
+        bodyClassName="p-4 sm:p-6 space-y-4 font-tajawal"
+      >
 
           {/* ===================================================================
               OVERALL PROGRESS BAR & STATS
               =================================================================== */}
-          <div className="mt-4 pt-4 border-t border-white/10 space-y-3">
-            <div className="flex items-center justify-between text-xs font-bold text-[#EADBCC]">
+          <div
+            style={{ background: 'var(--hero-bg)' }}
+            className="p-4 sm:p-5 rounded-2xl text-[var(--on-hero)] border border-[var(--hero-border)] space-y-3"
+          >
+            <div className="flex items-center justify-between text-xs font-bold text-[var(--on-hero)]">
               <span className="flex items-center gap-1.5">
-                <BookOpen className="w-4 h-4 text-[#D8BD7B]" />
+                <BookOpen className="w-4 h-4 text-[var(--on-hero)]" />
                 <span>تم قراءة {stats.completed} من 30 جزءاً</span>
               </span>
-              <span className="font-mono text-sm text-[#D8BD7B]">{stats.percent}%</span>
+              <span className="font-mono text-sm text-[var(--on-hero)]">{stats.percent}%</span>
             </div>
 
             {/* Progress Track */}
-            <div className="w-full h-3.5 bg-black/30 rounded-full overflow-hidden p-0.5 border border-white/15">
+            <div className="w-full h-3.5 bg-[var(--hero-pill-bg)] rounded-full overflow-hidden p-0.5 border border-[var(--hero-pill-border)]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-400 via-emerald-400 to-[#D8BD7B] transition-all duration-700 ease-out shadow-sm"
+                className="h-full rounded-full bg-[var(--on-hero)] transition-all duration-700 ease-out"
                 style={{ width: `${Math.max(stats.percent, 3)}%` }}
               />
             </div>
 
             {/* 3 Quick Stat Badges */}
             <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-              <div className="bg-black/20 rounded-xl p-2 border border-white/10">
-                <div className="text-[11px] text-[#A7D4C8] mb-0.5">🟢 متاح للحجز</div>
-                <div className="text-base font-bold text-white font-mono">{stats.available}</div>
+              <div className="bg-[var(--hero-pill-bg)] rounded-xl p-2 border border-[var(--hero-pill-border)]">
+                <div className="text-[11px] text-[var(--on-hero-muted)] mb-0.5">متاح للحجز</div>
+                <div className="text-base font-bold text-[var(--on-hero)] font-mono">{stats.available}</div>
               </div>
-              <div className="bg-black/20 rounded-xl p-2 border border-white/10">
-                <div className="text-[11px] text-amber-300 mb-0.5">🟡 قيد القراءة</div>
-                <div className="text-base font-bold text-amber-200 font-mono">{stats.reserved}</div>
+              <div className="bg-[var(--hero-pill-bg)] rounded-xl p-2 border border-[var(--hero-pill-border)]">
+                <div className="text-[11px] text-[var(--on-hero-muted)] mb-0.5">قيد القراءة</div>
+                <div className="text-base font-bold text-[var(--on-hero)] font-mono">{stats.reserved}</div>
               </div>
-              <div className="bg-black/20 rounded-xl p-2 border border-white/10">
-                <div className="text-[11px] text-emerald-300 mb-0.5">✓ تمت القراءة</div>
-                <div className="text-base font-bold text-emerald-200 font-mono">{stats.completed}</div>
+              <div className="bg-[var(--hero-pill-bg)] rounded-xl p-2 border border-[var(--hero-pill-border)]">
+                <div className="text-[11px] text-[var(--on-hero-muted)] mb-0.5">تمت القراءة</div>
+                <div className="text-base font-bold text-[var(--on-hero)] font-mono">{stats.completed}</div>
               </div>
             </div>
           </div>
-        </div>
 
         {/* ===================================================================
             ACTION BAR (WhatsApp Sharing, Copy Link, Dua Khatm)
             =================================================================== */}
-        <div className="p-3 sm:p-4 bg-[#FAF4EB]/60 dark:bg-[#070e1c] border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="p-3 sm:p-4 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={handleShareWhatsApp}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] active:scale-95 text-[var(--on-primary)] text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
             >
               <Share2 className="w-4 h-4" />
               <span>دعوة ومشاركة الختمة (واتساب)</span>
@@ -504,16 +500,16 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
             <button
               type="button"
               onClick={handleCopyShareLink}
-              className="px-3 py-2 rounded-xl bg-white dark:bg-[#15223E] hover:bg-slate-50 dark:hover:bg-[#1C2C50] text-slate-700 dark:text-slate-200 text-xs font-bold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer active:scale-95"
+              className="px-3 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-2)] text-[var(--text)] text-xs font-bold transition-all border border-[var(--border)] flex items-center gap-1.5 cursor-pointer active:scale-95"
             >
               {copiedLink ? (
                 <>
-                  <Check className="w-4 h-4 text-emerald-500" />
-                  <span className="text-emerald-600 dark:text-emerald-400">تم النسخ بنجاح</span>
+                  <Check className="w-4 h-4 text-[var(--success)]" />
+                  <span className="text-[var(--success-soft-text)]">تم النسخ بنجاح</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-4 h-4 text-[#D8BD7B]" />
+                  <Copy className="w-4 h-4 text-[var(--accent-fg)]" />
                   <span>نسخ الرابط والتقرير</span>
                 </>
               )}
@@ -522,10 +518,10 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
             <button
               type="button"
               onClick={() => setShowQrModal(true)}
-              className="px-3 py-2 rounded-xl bg-white dark:bg-[#15223E] hover:bg-slate-50 dark:hover:bg-[#1C2C50] text-slate-700 dark:text-slate-200 text-xs font-bold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer active:scale-95"
+              className="px-3 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-2)] text-[var(--text)] text-xs font-bold transition-all border border-[var(--border)] flex items-center gap-1.5 cursor-pointer active:scale-95"
               title="عرض رمز QR للمسجد ومجالس التلاوة"
             >
-              <QrCode className="w-4 h-4 text-[#123F35] dark:text-emerald-400" />
+              <QrCode className="w-4 h-4 text-[var(--accent-fg)]" />
               <span>رمز QR للمجلس</span>
             </button>
 
@@ -549,10 +545,10 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                 });
                 setShowStoryModal(true);
               }}
-              className="px-3 py-2 rounded-xl bg-white dark:bg-[#15223E] hover:bg-slate-50 dark:hover:bg-[#1C2C50] text-slate-700 dark:text-slate-200 text-xs font-bold transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer active:scale-95"
+              className="px-3 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-2)] text-[var(--text)] text-xs font-bold transition-all border border-[var(--border)] flex items-center gap-1.5 cursor-pointer active:scale-95"
               title="إنشاء بطاقة ستوري لمشاركتها"
             >
-              <Camera className="w-4 h-4 text-[#D8BD7B]" />
+              <Camera className="w-4 h-4 text-[var(--accent-fg)]" />
               <span>بطاقة ستوري (9:16)</span>
             </button>
           </div>
@@ -560,9 +556,9 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
           <button
             type="button"
             onClick={() => setShowDuaModal(true)}
-            className="px-3.5 py-2 rounded-xl bg-[#123F35] dark:bg-emerald-700 hover:bg-[#164e41] text-[#FAF4EB] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+            className="px-3.5 py-2 rounded-xl bg-[var(--accent-soft)] hover:border-[var(--border-strong)] border border-[var(--border)] text-[var(--accent-soft-text)] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
           >
-            <Sparkles className="w-4 h-4 text-[#D8BD7B]" />
+            <Sparkles className="w-4 h-4" />
             <span>دعاء ختم القرآن</span>
           </button>
         </div>
@@ -571,16 +567,16 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
             CELEBRATION BANNER (If 100% Completed)
             =================================================================== */}
         {stats.isAllCompleted && showCelebrationBanner && (
-          <div className="p-4 bg-gradient-to-r from-amber-500/20 via-emerald-500/20 to-amber-500/20 border-b border-amber-400/40 flex items-center justify-between gap-3 animate-pulse">
+          <div className="p-4 rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-strong)] flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-400/30 text-amber-500 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0">
                 <Trophy className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-amber-800 dark:text-amber-300">
+                <h4 className="text-sm font-bold text-[var(--text)]">
                   🎉 مبارك! تم بحمد الله وتوفيقه إتمام الختمة كاملة (100%)
                 </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
+                <p className="text-xs text-[var(--text-muted)]">
                   تقبل الله من جميع القراء، يمكنكم الآن قراءة دعاء الختم وتحميل شهادة الإتمام.
                 </p>
               </div>
@@ -588,7 +584,7 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
             <button
               type="button"
               onClick={() => setShowDuaModal(true)}
-              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all shrink-0 cursor-pointer shadow-sm active:scale-95"
+              className="px-3 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shrink-0 cursor-pointer shadow-xs active:scale-95"
             >
               قراءة دعاء الختم
             </button>
@@ -598,16 +594,16 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
         {/* ===================================================================
             FILTER TABS & SEARCH
             =================================================================== */}
-        <div className="p-3 sm:px-6 sm:py-3 bg-slate-50 dark:bg-[#0e1a2f] border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="p-3 sm:px-4 sm:py-3 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           {/* Status Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                 filter === 'all'
-                  ? 'bg-[#123F35] text-white shadow-xs'
-                  : 'bg-white dark:bg-[#15223E] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E2E50]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                  : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
               }`}
             >
               الكل (30)
@@ -615,10 +611,10 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
             <button
               type="button"
               onClick={() => setFilter('available')}
-              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                 filter === 'available'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-[#15223E] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E2E50]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                  : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
               }`}
             >
               المتاح ({stats.available})
@@ -626,10 +622,10 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
             <button
               type="button"
               onClick={() => setFilter('reserved')}
-              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                 filter === 'reserved'
-                  ? 'bg-amber-500 text-white shadow-xs'
-                  : 'bg-white dark:bg-[#15223E] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E2E50]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                  : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
               }`}
             >
               قيد القراءة ({stats.reserved})
@@ -637,10 +633,10 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
             <button
               type="button"
               onClick={() => setFilter('completed')}
-              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                 filter === 'completed'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-[#15223E] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E2E50]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                  : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
               }`}
             >
               المكتمل ({stats.completed})
@@ -649,13 +645,13 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
 
           {/* Search Box */}
           <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ابحث برقم الجزء، السورة، أو القارئ..."
-              className="w-full pr-9 pl-3 py-1.5 rounded-xl text-xs bg-white dark:bg-[#15223E] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#D8BD7B]"
+              className="w-full pr-9 pl-3 py-1.5 rounded-xl text-xs bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             />
           </div>
         </div>
@@ -663,7 +659,7 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
         {/* ===================================================================
             30-JUZ INTERACTIVE GRID
             =================================================================== */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto p-1 sm:p-2 space-y-4 overscroll-contain">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {filteredParts.map((part) => {
               const meta = JUZ_DETAILS[part.juzNumber - 1];
@@ -677,10 +673,10 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                   onClick={() => handleOpenJuzAction(part)}
                   className={`relative p-3.5 rounded-2xl border transition-all cursor-pointer group active:scale-[0.98] flex flex-col justify-between min-h-[110px] ${
                     isCompleted
-                      ? 'bg-blue-50/60 dark:bg-blue-950/20 border-blue-300/60 dark:border-blue-800/40 hover:border-blue-500'
+                      ? 'bg-[var(--success-soft)] border-[var(--success)]'
                       : isReserved
-                      ? 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-300/70 dark:border-amber-700/50 hover:border-amber-500'
-                      : 'bg-white dark:bg-[#15223E]/50 border-emerald-300/40 dark:border-emerald-800/30 hover:border-emerald-500'
+                      ? 'bg-[var(--warning-soft)] border-[var(--warning)]'
+                      : 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--border-strong)]'
                   }`}
                 >
                   {/* Card Top: Number, Name, Page */}
@@ -689,50 +685,50 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                       <div
                         className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold font-mono shrink-0 shadow-xs ${
                           isCompleted
-                            ? 'bg-blue-600 text-white'
+                            ? 'bg-[var(--primary)] text-[var(--on-primary)]'
                             : isReserved
-                            ? 'bg-amber-500 text-white'
-                            : 'bg-[#123F35] text-[#D8BD7B]'
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent-soft-text)] border border-[var(--border-strong)]'
+                            : 'bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] border border-[var(--border)]'
                         }`}
                       >
                         {part.juzNumber}
                       </div>
                       <div>
-                        <h4 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
+                        <h4 className="text-xs sm:text-sm font-bold text-[var(--text)]">
                           {meta?.nameAr || `الجزء ${part.juzNumber}`}
                         </h4>
-                        <span className="text-[11px] text-[#5A6D65] dark:text-slate-400">
+                        <span className="text-[11px] text-[var(--text-muted)]">
                           ({meta?.popularNameAr})
                         </span>
                       </div>
                     </div>
 
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-[var(--surface-2)] text-[var(--text-muted)] border border-[var(--border)]">
                       ص {meta?.startPage}
                     </span>
                   </div>
 
                   {/* Card Middle: Surah Range */}
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 truncate">
+                  <p className="text-[11px] text-[var(--text-muted)] mt-2 truncate">
                     {meta?.surahRangeAr}
                   </p>
 
                   {/* Card Bottom: Status Pill */}
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between gap-2">
+                  <div className="mt-3 pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
                     {isAvailable && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent-fg)]">
+                        <span className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse" />
                         <span>متاح للحجز (انقر للحجز)</span>
                       </span>
                     )}
 
                     {isReserved && (
                       <div className="flex items-center justify-between w-full">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 truncate max-w-[170px]">
-                          <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--warning-soft-text)] truncate max-w-[170px]">
+                          <Clock className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">قيد القراءة: {part.reservedBy}</span>
                         </span>
-                        <span className="text-[10px] font-bold text-amber-600 underline shrink-0">
+                        <span className="text-[10px] font-bold text-[var(--warning-soft-text)] underline shrink-0">
                           تحديث
                         </span>
                       </div>
@@ -740,11 +736,11 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
 
                     {isCompleted && (
                       <div className="flex items-center justify-between w-full">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 dark:text-blue-300 truncate max-w-[170px]">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--success-soft-text)] truncate max-w-[170px]">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">تمت القراءة: {part.reservedBy}</span>
                         </span>
-                        <span className="text-[10px] font-bold text-blue-500 shrink-0">
+                        <span className="text-[10px] font-bold text-[var(--success-soft-text)] shrink-0">
                           ✓ مكتمل
                         </span>
                       </div>
@@ -756,9 +752,9 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
           </div>
 
           {filteredParts.length === 0 && (
-            <div className="text-center py-12 text-slate-400 dark:text-slate-500 space-y-2">
-              <BookOpen className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
-              <p className="text-sm font-bold">لا توجد أجزاء مطابقة للبحث أو الفلتر المحدد.</p>
+            <div className="text-center py-12 text-[var(--text-muted)] space-y-2">
+              <BookOpen className="w-10 h-10 mx-auto text-[var(--text-muted)] opacity-60" />
+              <p className="text-sm font-bold text-[var(--text)]">لا توجد أجزاء مطابقة للبحث أو الفلتر المحدد.</p>
             </div>
           )}
         </div>
@@ -766,9 +762,9 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
         {/* ===================================================================
             MODAL FOOTER (Switch Khatmah, Total Stats)
             =================================================================== */}
-        <div className="p-3 sm:p-4 bg-slate-50 dark:bg-[#070e1c] border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+        <div className="p-3 sm:p-4 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl flex items-center justify-between text-xs text-[var(--text-muted)]">
           <div className="flex items-center gap-2">
-            <span>الختمة الحالية: <strong>{khatmah.title}</strong></span>
+            <span>الختمة الحالية: <strong className="text-[var(--text)]">{khatmah.title}</strong></span>
             {khatmah.targetDate && (
               <span className="hidden sm:inline font-mono">
                 (الموعد: {khatmah.targetDate})
@@ -778,54 +774,49 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-all cursor-pointer active:scale-95"
+            className="px-4 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)] font-bold transition-all cursor-pointer active:scale-95"
           >
             إغلاق
           </button>
         </div>
-      </div>
+      </ModalShell>
 
       {/* =====================================================================
           SUB-MODAL: JUZ ACTION / RESERVATION SHEET
           ===================================================================== */}
       {selectedJuz && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in font-tajawal"
-        >
-          <div className="relative w-full max-w-md rounded-3xl bg-white dark:bg-[#101d36] border border-[#D8BD7B]/40 shadow-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-[#123F35] text-[#D8BD7B] flex items-center justify-center text-sm font-bold font-mono">
-                  {selectedJuz.juzNumber}
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    {JUZ_DETAILS[selectedJuz.juzNumber - 1]?.nameAr}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {JUZ_DETAILS[selectedJuz.juzNumber - 1]?.surahRangeAr}
-                  </p>
-                </div>
+        <ModalShell
+          open={!!selectedJuz}
+          onClose={() => setSelectedJuz(null)}
+          variant="center"
+          maxWidthClass="max-w-md"
+          dir="rtl"
+          title={
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] border border-[var(--border)] flex items-center justify-center text-sm font-bold font-mono">
+                {selectedJuz.juzNumber}
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedJuz(null)}
-                className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div>
+                <h3 className="text-base font-bold text-[var(--text)]">
+                  {JUZ_DETAILS[selectedJuz.juzNumber - 1]?.nameAr}
+                </h3>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {JUZ_DETAILS[selectedJuz.juzNumber - 1]?.surahRangeAr}
+                </p>
+              </div>
             </div>
+          }
+          bodyClassName="p-5 sm:p-6 space-y-4 font-tajawal"
+        >
 
             {/* If Juz is AVAILABLE */}
             {selectedJuz.status === 'available' && (
               <div className="space-y-4 pt-2">
-                <p className="text-xs text-slate-600 dark:text-slate-300">
+                <p className="text-xs text-[var(--text-muted)]">
                   هذا الجزء متاح حالياً للحجز. أدخل اسمك لتأكيد حجز الجزء والبدء في قراءته:
                 </p>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="text-xs font-bold text-[var(--text)]">
                     اسم القارئ / الحاجز:
                   </label>
                   <input
@@ -833,7 +824,7 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                     value={reservationName}
                     onChange={(e) => setReservationName(e.target.value)}
                     placeholder="مثال: أحمد، أم محمد، فاعل خير..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#15223E] border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#D8BD7B]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                     autoFocus
                   />
                 </div>
@@ -842,17 +833,17 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                   <button
                     type="button"
                     onClick={handleConfirmReservation}
-                    className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-xs cursor-pointer active:scale-95"
+                    className="flex-1 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-xs transition-all shadow-xs cursor-pointer active:scale-95"
                   >
                     تأكيد حجز الجزء
                   </button>
                   <button
                     type="button"
                     onClick={() => handleJumpToQuran(selectedJuz.juzNumber)}
-                    className="px-3.5 py-2.5 rounded-xl bg-[#123F35] text-[#FAF4EB] font-bold text-xs flex items-center gap-1 cursor-pointer hover:bg-[#164e41]"
+                    className="px-3.5 py-2.5 rounded-xl bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)] font-bold text-xs flex items-center gap-1 cursor-pointer hover:border-[var(--border-strong)]"
                     title="قراءة في المصحف"
                   >
-                    <BookOpen className="w-4 h-4" />
+                    <BookOpen className="w-4 h-4 text-[var(--accent-fg)]" />
                     <span>المصحف</span>
                   </button>
                 </div>
@@ -862,11 +853,11 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
             {/* If Juz is RESERVED */}
             {selectedJuz.status === 'reserved' && (
               <div className="space-y-4 pt-2">
-                <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300/40 text-amber-800 dark:text-amber-200 text-xs">
+                <div className="p-3 rounded-2xl bg-[var(--warning-soft)] border border-[var(--warning)] text-[var(--warning-soft-text)] text-xs">
                   محجوز حالياً بواسطة: <strong>{selectedJuz.reservedBy || 'أحد القراء'}</strong>
                 </div>
 
-                <p className="text-xs text-slate-600 dark:text-slate-300">
+                <p className="text-xs text-[var(--text-muted)]">
                   هل أتممت قراءة هذا الجزء بحمد الله، أم تود تعديل الحالة؟
                 </p>
 
@@ -874,7 +865,7 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleMarkCompleted(selectedJuz.juzNumber)}
-                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                    className="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>تأكيد إتمام القراءة (تمت القراءة ✓)</span>
@@ -884,15 +875,15 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleJumpToQuran(selectedJuz.juzNumber)}
-                      className="flex-1 py-2 rounded-xl bg-[#123F35] text-[#FAF4EB] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#164e41]"
+                      className="flex-1 py-2 rounded-xl bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--border-strong)]"
                     >
-                      <BookOpen className="w-4 h-4" />
+                      <BookOpen className="w-4 h-4 text-[var(--accent-fg)]" />
                       <span>فتح الجزء في المصحف</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleResetJuz(selectedJuz.juzNumber)}
-                      className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 text-slate-600 dark:text-slate-300 font-bold text-xs transition-colors cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger-soft-text)] text-[var(--text-muted)] border border-[var(--border)] font-bold text-xs transition-colors cursor-pointer"
                     >
                       إلغاء الحجز
                     </button>
@@ -904,8 +895,8 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
             {/* If Juz is COMPLETED */}
             {selectedJuz.status === 'completed' && (
               <div className="space-y-4 pt-2">
-                <div className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-300/40 text-blue-800 dark:text-blue-200 text-xs flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-blue-500 shrink-0" />
+                <div className="p-3 rounded-2xl bg-[var(--success-soft)] border border-[var(--success)] text-[var(--success-soft-text)] text-xs flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 shrink-0" />
                   <div>
                     تمت قراءة هذا الجزء بواسطة: <strong>{selectedJuz.reservedBy || 'قارئ مبارك'}</strong>
                   </div>
@@ -915,7 +906,7 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleJumpToQuran(selectedJuz.juzNumber)}
-                    className="flex-1 py-2.5 rounded-xl bg-[#123F35] text-[#FAF4EB] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#164e41]"
+                    className="flex-1 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <BookOpen className="w-4 h-4" />
                     <span>مراجعة الجزء في المصحف</span>
@@ -924,67 +915,60 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleResetJuz(selectedJuz.juzNumber)}
-                    className="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 transition-colors cursor-pointer"
+                    className="px-3 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-muted)] font-bold text-xs hover:text-[var(--text)] transition-colors cursor-pointer"
                   >
                     إعادة تعيين (متاح)
                   </button>
                 </div>
               </div>
             )}
-          </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* =====================================================================
           SUB-MODAL: DUA KHATM AL-QURAN & CERTIFICATE EXPORT
           ===================================================================== */}
       {showDuaModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-fade-in font-tajawal text-slate-800 dark:text-slate-100"
-        >
-          <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-white dark:bg-[#0B1528] border border-[#D8BD7B]/40 shadow-2xl overflow-hidden">
-            {/* Dua Header */}
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-[#123F35] to-[#164e41] text-[#FAF4EB] flex items-center justify-between border-b border-[#D8BD7B]/30">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-[#D8BD7B]/20 text-[#D8BD7B] flex items-center justify-center">
-                  <Sparkles className="w-5 h-5 animate-pulse" />
-                </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-bold">
-                    دعاء ختم القرآن الكريم
-                  </h3>
-                  <p className="text-xs text-[#A7D4C8]">
-                    المأثور والمستحب عقب إتمام قراءة كتاب الله عز وجل
-                  </p>
-                </div>
+        <ModalShell
+          open={showDuaModal}
+          onClose={() => setShowDuaModal(false)}
+          variant="center"
+          maxWidthClass="max-w-2xl"
+          dir="rtl"
+          title={
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] border border-[var(--border)] flex items-center justify-center">
+                <Sparkles className="w-5 h-5 animate-pulse" />
               </div>
-              <button
-                type="button"
-                onClick={() => setShowDuaModal(false)}
-                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-[var(--text)]">
+                  دعاء ختم القرآن الكريم
+                </h3>
+                <p className="text-xs text-[var(--text-muted)]">
+                  المأثور والمستحب عقب إتمام قراءة كتاب الله عز وجل
+                </p>
+              </div>
             </div>
+          }
+          bodyClassName="p-4 sm:p-5 space-y-4 font-tajawal"
+        >
 
             {/* Dua Actions */}
-            <div className="p-3 bg-slate-50 dark:bg-[#070e1c] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+            <div className="p-3 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleCopyDua}
-                  className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#15223E] border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer active:scale-95"
+                  className="px-3 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs font-bold flex items-center gap-1.5 text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer active:scale-95"
                 >
                   {copiedDua ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      <span className="text-emerald-600 dark:text-emerald-400">تم النسخ</span>
+                      <Check className="w-3.5 h-3.5 text-[var(--success)]" />
+                      <span className="text-[var(--success-soft-text)]">تم النسخ</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="w-3.5 h-3.5 text-[#D8BD7B]" />
+                      <Copy className="w-3.5 h-3.5 text-[var(--accent-fg)]" />
                       <span>نسخ نص الدعاء</span>
                     </>
                   )}
@@ -993,7 +977,7 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                 <button
                   type="button"
                   onClick={() => openWhatsAppShare(`﷽\n\n📖 *دعاء ختم القرآن الكريم*\n\n${FULL_DUA_KHATM_TEXT}\n\n🌿 تطبيق ثبات`)}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                  className="px-3 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
                 >
                   <Share2 className="w-3.5 h-3.5" />
                   <span>مشاركة بالواتساب</span>
@@ -1004,16 +988,16 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                 type="button"
                 onClick={handleExportCertificatePng}
                 disabled={isExportingCertificate}
-                className="px-3.5 py-1.5 rounded-xl bg-[#123F35] hover:bg-[#164e41] text-[#FAF4EB] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border border-[#D8BD7B]/30 shadow-xs active:scale-95"
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--accent-soft)] hover:border-[var(--border-strong)] text-[var(--accent-soft-text)] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border border-[var(--border)] shadow-xs active:scale-95"
               >
-                <Download className="w-3.5 h-3.5 text-[#D8BD7B]" />
+                <Download className="w-3.5 h-3.5" />
                 <span>{isExportingCertificate ? 'جارِ التحميل...' : 'حفظ كبطاقة صورة (PNG)'}</span>
               </button>
             </div>
 
             {/* Dua Body */}
-            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 font-amiri leading-loose text-slate-800 dark:text-slate-100 text-base sm:text-lg">
-              <div className="text-center font-bold text-xl sm:text-2xl text-[#123F35] dark:text-[#D8BD7B] pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 font-amiri leading-loose text-[var(--text)] text-base sm:text-lg">
+              <div className="text-center font-bold text-xl sm:text-2xl text-[var(--accent-fg)] pb-2 border-b border-[var(--border)]">
                 بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
               </div>
 
@@ -1021,58 +1005,47 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                 {DUA_KHATM_AL_QURAN_PARAGRAPHS.map((paragraph, idx) => (
                   <p
                     key={idx}
-                    className="p-3 rounded-2xl bg-[#FAF4EB]/60 dark:bg-[#15223E]/40 border border-[#D8BD7B]/20"
+                    className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)]"
                   >
                     {paragraph}
                   </p>
                 ))}
               </div>
 
-              <div className="pt-4 text-center text-xs font-tajawal text-slate-500 dark:text-slate-400">
+              <div className="pt-4 text-center text-xs font-tajawal text-[var(--text-muted)]">
                 وَصَلَّى اللَّهُ وَسَلَّمَ عَلَى نَبِيِّنَا مُحَمَّدٍ وَعَلَى آلِهِ وَصَحْبِهِ أَجْمَعِينَ
               </div>
             </div>
 
             {/* Dua Footer */}
-            <div className="p-3 bg-slate-50 dark:bg-[#070e1c] border-t border-slate-200 dark:border-slate-800 flex justify-end">
+            <div className="p-3 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowDuaModal(false)}
-                className="px-4 py-1.5 rounded-xl bg-[#123F35] text-[#FAF4EB] text-xs font-bold hover:bg-[#164e41] transition-all cursor-pointer"
+                className="px-4 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all cursor-pointer"
               >
                 إغلاق
               </button>
             </div>
-          </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* =====================================================================
           SUB-MODAL: EDIT KHATMAH TITLE / TARGET DATE
           ===================================================================== */}
       {showEditKhatmahModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in font-tajawal"
+        <ModalShell
+          open={showEditKhatmahModal}
+          onClose={() => setShowEditKhatmahModal(false)}
+          variant="center"
+          maxWidthClass="max-w-sm"
+          dir="rtl"
+          title="تعديل بيانات الختمة"
+          bodyClassName="p-5 space-y-4 font-tajawal"
         >
-          <div className="relative w-full max-w-sm rounded-3xl bg-white dark:bg-[#101d36] border border-[#D8BD7B]/40 shadow-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                تعديل بيانات الختمة
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowEditKhatmahModal(false)}
-                className="w-7 h-7 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
             <div className="space-y-3 text-xs">
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 dark:text-slate-200">
+                <label className="font-bold text-[var(--text)]">
                   اسم أو عنوان الختمة:
                 </label>
                 <input
@@ -1080,19 +1053,19 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
                   placeholder="مثال: ختمة رمضان المبارك، ختمة الأهل..."
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#15223E] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#D8BD7B]"
+                  className="w-full px-3 py-2 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 dark:text-slate-200">
+                <label className="font-bold text-[var(--text)]">
                   الموعد المستهدف لإتمام الختمة (اختياري):
                 </label>
                 <input
                   type="date"
                   value={editTargetDate}
                   onChange={(e) => setEditTargetDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#15223E] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-[#D8BD7B]"
+                  className="w-full px-3 py-2 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 />
               </div>
             </div>
@@ -1101,57 +1074,49 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
               <button
                 type="button"
                 onClick={handleSaveKhatmahMeta}
-                className="flex-1 py-2 rounded-xl bg-[#123F35] text-[#FAF4EB] text-xs font-bold hover:bg-[#164e41] transition-all cursor-pointer"
+                className="flex-1 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all cursor-pointer"
               >
                 حفظ التعديلات
               </button>
               <button
                 type="button"
                 onClick={() => setShowEditKhatmahModal(false)}
-                className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-200 transition-colors cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-muted)] text-xs font-bold hover:text-[var(--text)] transition-colors cursor-pointer"
               >
                 إلغاء
               </button>
             </div>
-          </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* =====================================================================
           MASJID / CIRCLE QR CODE MODAL (PURE SVG)
           ===================================================================== */}
       {showQrModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200"
+        <ModalShell
+          open={showQrModal}
+          onClose={() => setShowQrModal(false)}
+          variant="center"
+          maxWidthClass="max-w-sm"
           dir="rtl"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-[#FAF6EE] dark:bg-[#0B1528] border border-[#D8BD7B]/40 dark:border-[#1E2D4A] rounded-3xl max-w-sm w-full p-5 text-center shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <QrCode className="w-5 h-5 text-[#123F35] dark:text-emerald-400" />
-                <h3 className="font-bold text-[#123F35] dark:text-[#F1F5F9] text-base font-tajawal">
-                  رمز QR لدعوة الختمة
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowQrModal(false)}
-                className="p-1.5 rounded-lg text-stone-500 hover:bg-stone-200 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+          title={
+            <div className="flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-[var(--accent-fg)]" />
+              <span className="font-bold text-base font-tajawal text-[var(--text)]">
+                رمز QR لدعوة الختمة
+              </span>
             </div>
-
-            <p className="text-xs text-[#5A6D65] dark:text-[#94A3B8] mb-4 leading-relaxed font-tajawal">
+          }
+          bodyClassName="p-5 text-center space-y-3 font-tajawal"
+        >
+            <p className="text-xs text-[var(--text-muted)] mb-4 leading-relaxed font-tajawal">
               امسح الرمز بكاميرا الجوال للانضمام المباشر لختمة: <br />
-              <strong className="text-[#123F35] dark:text-emerald-300">"{khatmah.title}"</strong>
+              <strong className="text-[var(--accent-fg)]">"{khatmah.title}"</strong>
             </p>
 
             {/* Render pure SVG QR Code */}
             <div
-              className="flex justify-center my-3"
+              className="flex justify-center my-3 p-3 rounded-2xl bg-white w-fit mx-auto border border-[var(--border)]"
               dangerouslySetInnerHTML={{
                 __html: generatePureSvgQrCode(
                   typeof window !== 'undefined'
@@ -1162,19 +1127,18 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
               }}
             />
 
-            <p className="text-[11px] text-[#8A6F33] dark:text-amber-400 mt-2 font-medium">
+            <p className="text-[11px] text-[var(--accent-fg)] mt-2 font-medium">
               مثالي للطباعة أو العرض على شاشات المسجد وحلقات التحفيظ
             </p>
 
             <button
               type="button"
               onClick={() => setShowQrModal(false)}
-              className="w-full mt-4 py-2.5 rounded-xl bg-[#123F35] text-white text-xs font-bold hover:bg-[#195447] cursor-pointer transition-colors"
+              className="w-full mt-4 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold cursor-pointer transition-colors"
             >
               إغلاق
             </button>
-          </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* =====================================================================
@@ -1187,6 +1151,6 @@ export const GroupKhatmahModal: React.FC<GroupKhatmahModalProps> = ({
           initialPayload={storyPayload}
         />
       )}
-    </div>
+    </>
   );
 };

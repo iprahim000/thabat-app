@@ -17,7 +17,10 @@ if (
   typeof window !== 'undefined' &&
   import.meta.env.PROD &&
   !Capacitor.isNativePlatform() &&
-  'serviceWorker' in navigator
+  typeof navigator !== 'undefined' &&
+  'serviceWorker' in navigator &&
+  !window.location.hostname.includes('run.app') &&
+  !window.location.hostname.includes('localhost')
 ) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
@@ -26,6 +29,22 @@ if (
         console.warn('ServiceWorker registration notice:', err);
       });
   });
+} else if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  // In development, preview, or native environments, unregister any stale service workers
+  navigator.serviceWorker.getRegistrations().then((registrations) => {
+    for (const registration of registrations) {
+      registration.unregister().catch(() => {});
+    }
+  }).catch(() => {});
+  if ('caches' in window) {
+    caches.keys().then((keys) => {
+      for (const key of keys) {
+        if (key.startsWith('thabat-static-')) {
+          caches.delete(key).catch(() => {});
+        }
+      }
+    }).catch(() => {});
+  }
 }
 
 

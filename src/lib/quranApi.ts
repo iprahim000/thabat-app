@@ -3,7 +3,23 @@
 
 import { SURAHS_META, getPageForSurahAyah } from '../data/quranMeta';
 import { getOfflinePageVerses, getOfflineVerseTafsir } from '../data/offlineQuranFallback';
-import { getIndexedDBQuranPage, cacheQuranPageOffline } from './offlineDatabase';
+import { OFFLINE_TRANSLATIONS_EN } from '../data/offlineEnglishQuran';
+import {
+  getPageVerses,
+  getTafsirForVerse,
+  getTranslationForVerse,
+  getSynchronousMemoryPage,
+  clearOfflineStoreMemoryCache,
+} from './offlineStore';
+import {
+  getIndexedDBQuranPage,
+  cacheQuranPageOffline,
+  getTafsirOffline,
+  saveTafsirOffline,
+  getTranslationOffline,
+  saveTranslationOffline,
+  saveMushafImageOffline,
+} from './offlineDatabase';
 
 export interface QuranVerse {
   id: number;
@@ -23,6 +39,9 @@ const MEMORY_CACHE = new Map<number, QuranVerse[]>();
  */
 export function clearQuranMemoryCache(): void {
   MEMORY_CACHE.clear();
+  verseHtmlCache.clear();
+  pageMarkupCache.clear();
+  clearOfflineStoreMemoryCache();
 }
 
 /**
@@ -32,13 +51,20 @@ export function getCachedPageVerses(pageNumber: number): QuranVerse[] | null {
   if (MEMORY_CACHE.has(pageNumber)) {
     return MEMORY_CACHE.get(pageNumber)!;
   }
+  const syncMem = getSynchronousMemoryPage(pageNumber);
+  if (syncMem && syncMem.length > 0) {
+    MEMORY_CACHE.set(pageNumber, syncMem);
+    return syncMem;
+  }
   try {
-    const cached = localStorage.getItem(`thabat_tajweed_p_${pageNumber}`);
-    if (cached) {
-      const parsed: QuranVerse[] = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        MEMORY_CACHE.set(pageNumber, parsed);
-        return parsed;
+    if (typeof localStorage !== 'undefined') {
+      const cached = localStorage.getItem(`thabat_tajweed_p_${pageNumber}`);
+      if (cached) {
+        const parsed: QuranVerse[] = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          MEMORY_CACHE.set(pageNumber, parsed);
+          return parsed;
+        }
       }
     }
   } catch {
@@ -55,78 +81,17 @@ export async function fetchTajweedPage(pageNumber: number): Promise<QuranVerse[]
     return MEMORY_CACHE.get(pageNumber)!;
   }
 
-  // Check localStorage cache
-  try {
-    const cached = localStorage.getItem(`thabat_tajweed_p_${pageNumber}`);
-    if (cached) {
-      const parsed: QuranVerse[] = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        MEMORY_CACHE.set(pageNumber, parsed);
-        return parsed;
-      }
-    }
-  } catch {
-    // Ignore storage parse errors
+  // 1. Resolve through offlineStore (bundled -> cache -> network)
+  const storeRes = await getPageVerses(pageNumber);
+  if (storeRes.ok && storeRes.data && storeRes.data.length > 0) {
+    MEMORY_CACHE.set(pageNumber, storeRes.data);
+    return storeRes.data;
   }
 
-  // Check IndexedDB offline cache
-  try {
-    const idbVerses = await getIndexedDBQuranPage(pageNumber);
-    if (idbVerses && idbVerses.length > 0) {
-      MEMORY_CACHE.set(pageNumber, idbVerses);
-      return idbVerses;
-    }
-  } catch {
-    // Ignore IndexedDB read errors
-  }
-
-  // Primary: Official Quran.com Uthmani Tajweed API
-  try {
-    const res = await fetch(`https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?page_number=${pageNumber}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.verses && Array.isArray(data.verses) && data.verses.length > 0) {
-        MEMORY_CACHE.set(pageNumber, data.verses);
-        cacheQuranPageOffline(pageNumber, data.verses).catch(() => {});
-        return data.verses;
-      }
-    }
-  } catch (err) {
-    console.warn(`Primary Quran API failed for page ${pageNumber}, trying fallback:`, err);
-  }
-
-  // Secondary Fallback: Al-Quran Cloud Tajweed API
-  try {
-    const res = await fetch(`https://api.alquran.cloud/v1/page/${pageNumber}/quran-tajweed`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.data?.ayahs && Array.isArray(data.data.ayahs)) {
-        // Convert Al-Quran Cloud tajweed bracket markers to clean Tajweed HTML
-        const verses: QuranVerse[] = data.data.ayahs.map((ayah: any) => {
-          const formattedText = convertAlQuranCloudTajweed(ayah.text) + ` <span class="end">${toArabicNumeral(ayah.numberInSurah)}</span>`;
-          return {
-            id: ayah.number,
-            verse_key: `${ayah.surah.number}:${ayah.numberInSurah}`,
-            text_uthmani_tajweed: formattedText,
-          };
-        });
-
-        if (verses.length > 0) {
-          MEMORY_CACHE.set(pageNumber, verses);
-          cacheQuranPageOffline(pageNumber, verses).catch(() => {});
-          return verses;
-        }
-      }
-    }
-  } catch (err) {
-    console.error(`Secondary Quran API also failed for page ${pageNumber}:`, err);
-  }
-
-  // Offline local fallback check
+  // 2. Fallback to hardcoded fallback definitions
   const offlineVerses = getOfflinePageVerses(pageNumber);
   if (offlineVerses && offlineVerses.length > 0) {
     MEMORY_CACHE.set(pageNumber, offlineVerses);
-    cacheQuranPageOffline(pageNumber, offlineVerses).catch(() => {});
     return offlineVerses;
   }
 
@@ -226,13 +191,43 @@ export function toArabicNumeral(n: number | string): string {
  * Formats Quran verse HTML: replaces basic end-of-ayah numbers with authentic
  * Madinah Mushaf ornamental Ayah rosettes containing the verse number.
  */
+const verseHtmlCache = new Map<string, string>();
+const pageMarkupCache = new Map<string, string>();
+
+/**
+ * Format raw Quran text HTML by replacing end markers with
+ * lightweight Mushaf Ayah rosettes referencing the shared #ayah-rosette symbol.
+ * Memoized so identical inputs return the exact same string reference (B3).
+ */
 export function formatQuranVerseHtml(rawHtml: string): string {
-  // Replace <span class=end>(\d+|[٠-٩]+)</span> with traditional Mushaf Rosette
-  return rawHtml.replace(/<span class=(["']?)end\1>([^<]+)<\/span>/g, (_, __, numStr) => {
+  const cached = verseHtmlCache.get(rawHtml);
+  if (cached !== undefined) return cached;
+
+  let result = rawHtml.replace(/\s*<span class=(["']?)end\1>([^<]+)<\/span>/g, (_, __, numStr) => {
     const rawNum = numStr.trim();
     const arabicNum = toArabicNumeral(rawNum);
-    return ` <span class="quran-ayah-marker" title="آية ${arabicNum}"><svg viewBox="0 0 44 44" class="ayah-rosette-svg" aria-hidden="true"><circle cx="22" cy="22" r="19" class="ayah-outer-ring" /><circle cx="22" cy="22" r="15.8" class="ayah-inner-ring" /><g class="ayah-rosette-points"><circle cx="22" cy="3" r="1.6" /><circle cx="22" cy="41" r="1.6" /><circle cx="3" cy="22" r="1.6" /><circle cx="41" cy="22" r="1.6" /><circle cx="8.5" cy="8.5" r="1.3" /><circle cx="35.5" cy="8.5" r="1.3" /><circle cx="8.5" cy="35.5" r="1.3" /><circle cx="35.5" cy="35.5" r="1.3" /></g><text x="22" y="27.5" text-anchor="middle" class="ayah-num-glyph">${arabicNum}</text></svg><span class="sr-only"> ۝${arabicNum} </span></span> `;
+    return `\u00A0<span class="quran-ayah-marker" title="آية ${arabicNum}"><svg viewBox="0 0 44 44" class="ayah-rosette-svg" aria-hidden="true"><use href="#ayah-rosette" /><text x="22" y="27.5" text-anchor="middle" class="ayah-num-glyph">${arabicNum}</text></svg><span class="sr-only"> ۝${arabicNum} </span></span> `;
   });
+
+  result = result.replace(/\s*﴿([٠-٩0-9]+)﴾/g, (_, numStr) => {
+    const rawNum = numStr.trim();
+    const arabicNum = toArabicNumeral(rawNum);
+    return `\u00A0<span class="quran-ayah-marker" title="آية ${arabicNum}"><svg viewBox="0 0 44 44" class="ayah-rosette-svg" aria-hidden="true"><use href="#ayah-rosette" /><text x="22" y="27.5" text-anchor="middle" class="ayah-num-glyph">${arabicNum}</text></svg><span class="sr-only"> ۝${arabicNum} </span></span> `;
+  });
+
+  verseHtmlCache.set(rawHtml, result);
+  return result;
+}
+
+/**
+ * Page markup cache by (page, fontSizeLevel, viewMode)
+ */
+export function getCachedPageMarkup(page: number, fontSizeLevel: number, viewMode: string): string | undefined {
+  return pageMarkupCache.get(`${page}_${fontSizeLevel}_${viewMode}`);
+}
+
+export function setCachedPageMarkup(page: number, fontSizeLevel: number, viewMode: string, markup: string): void {
+  pageMarkupCache.set(`${page}_${fontSizeLevel}_${viewMode}`, markup);
 }
 
 
@@ -384,42 +379,31 @@ export async function fetchVerseTranslation(
     return TRANSLATION_CACHE.get(cacheKey)!;
   }
 
-  // Local storage check
-  try {
-    const saved = localStorage.getItem(`thabat_trans_${cacheKey}`);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      TRANSLATION_CACHE.set(cacheKey, parsed);
-      return parsed;
-    }
-  } catch {}
-
-  const option = TRANSLATION_OPTIONS.find((t) => t.id === translationId) || TRANSLATION_OPTIONS[0];
-
-  try {
-    const res = await fetch(`https://api.quran.com/api/v4/quran/translations/${translationId}?verse_key=${verseKey}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.translations && data.translations.length > 0) {
-        const cleanText = cleanTranslationText(data.translations[0].text || '');
-
-        const result = {
-          text: cleanText,
-          source: data.meta?.translation_name || option.source,
-          author: data.meta?.author_name || option.authorName,
-        };
-        TRANSLATION_CACHE.set(cacheKey, result);
-        try {
-          localStorage.setItem(`thabat_trans_${cacheKey}`, JSON.stringify(result));
-        } catch {}
-        return result;
-      }
-    }
-  } catch (err) {
-    console.error(`Failed to fetch translation for ${verseKey}:`, err);
+  // 1. Resolve through offlineStore
+  const storeRes = await getTranslationForVerse(verseKey, translationId);
+  if (storeRes.ok) {
+    const result = {
+      text: storeRes.data.text,
+      source: storeRes.data.source,
+      author: storeRes.data.author,
+    };
+    TRANSLATION_CACHE.set(cacheKey, result);
+    return result;
   }
 
-  throw new Error('المصدر غير متاح حاليًا');
+  // 2. Bundled fallback check (for English translationId 20)
+  if (translationId === 20 && OFFLINE_TRANSLATIONS_EN[verseKey]) {
+    const fb = {
+      text: OFFLINE_TRANSLATIONS_EN[verseKey],
+      source: 'Saheeh International (Offline Bundled)',
+      author: 'Saheeh International',
+    };
+    TRANSLATION_CACHE.set(cacheKey, fb);
+    return fb;
+  }
+
+  // 3. Error fallback
+  throw new Error(`تعذر تحميل الترجمة للآية ${verseKey}`);
 }
 
 
@@ -441,6 +425,11 @@ export async function fetchPageTranslations(
             let clean = v.translations[0].text || '';
             clean = clean.replace(/<sup[^>]*>.*?<\/sup>/g, '').trim();
             result[v.verse_key] = clean;
+            saveTranslationOffline(translationId, v.verse_key, {
+              text: clean,
+              source: 'Saheeh International',
+              author: 'Saheeh International',
+            }).catch(() => {});
           }
         });
       }
@@ -463,54 +452,122 @@ export async function fetchVerseTafsir(
     return TAFSIR_CACHE.get(cacheKey)!;
   }
 
-  // Local storage check
-  try {
-    const saved = localStorage.getItem(`thabat_tafsir_${cacheKey}`);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      TAFSIR_CACHE.set(cacheKey, parsed);
-      return parsed;
-    }
-  } catch {}
-
-  const option = TAFSIR_OPTIONS.find((t) => t.id === tafsirId) || TAFSIR_OPTIONS[0];
-
-  try {
-    const res = await fetch(`https://api.quran.com/api/v4/tafsirs/${tafsirId}/by_ayah/${verseKey}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.tafsir && data.tafsir.text) {
-        const cleanText = cleanTafsirText(data.tafsir.text || '');
-        
-        const result = {
-          text: cleanText,
-          source: data.tafsir.translated_name?.name || option.source,
-          author: data.tafsir.resource_name || option.authorAr,
-        };
-        TAFSIR_CACHE.set(cacheKey, result);
-        try {
-          localStorage.setItem(`thabat_tafsir_${cacheKey}`, JSON.stringify(result));
-        } catch {}
-        return result;
-      }
-    }
-  } catch (err) {
-    console.error(`Failed to fetch tafsir ${tafsirId} for ${verseKey}:`, err);
-  }
-
-  // Offline local fallback check
-  const offlineTafsir = getOfflineVerseTafsir(verseKey);
-  if (offlineTafsir) {
-    const fallbackResult = {
-      text: offlineTafsir,
-      source: 'التفسير الميسر (محفوظ محلياً)',
-      author: 'مجمع الملك فهد لطباعة المصحف الشريف',
+  // 1. Resolve through offlineStore (bundled -> cache -> network)
+  const storeRes = await getTafsirForVerse(verseKey, tafsirId);
+  if (storeRes.ok) {
+    const result = {
+      text: storeRes.data.text,
+      source: storeRes.data.source,
+      author: storeRes.data.author,
     };
-    TAFSIR_CACHE.set(cacheKey, fallbackResult);
-    return fallbackResult;
+    TAFSIR_CACHE.set(cacheKey, result);
+    return result;
   }
 
-  throw new Error('المصدر غير متاح حاليًا');
+  // 2. Hardcoded fallback check for Tafsir 16
+  if (tafsirId === 16) {
+    const offlineTafsir = getOfflineVerseTafsir(verseKey);
+    if (offlineTafsir) {
+      const fallbackResult = {
+        text: offlineTafsir,
+        source: 'التفسير الميسر (محفوظ محلياً)',
+        author: 'مجمع الملك فهد لطباعة المصحف الشريف',
+      };
+      TAFSIR_CACHE.set(cacheKey, fallbackResult);
+      return fallbackResult;
+    }
+  }
+
+  // 3. Error fallback
+  throw new Error(`تعذر تحميل التفسير للآية ${verseKey}`);
+}
+
+/**
+ * Download a single Quran page and store it permanently in IndexedDB + LocalStorage
+ */
+export async function downloadQuranPage(pageNumber: number): Promise<QuranVerse[]> {
+  return await fetchTajweedPage(pageNumber);
+}
+
+/**
+ * Download Tafsir Al-Muyassar for an entire Surah and store in IndexedDB
+ */
+export async function downloadSurahTafsir(surahNumber: number): Promise<number> {
+  const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/ar.muyassar`);
+  if (!res.ok) {
+    throw new Error(`Failed to download tafsir for surah ${surahNumber}: HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  if (!data?.data?.ayahs || !Array.isArray(data.data.ayahs)) {
+    throw new Error(`Invalid tafsir payload for surah ${surahNumber}`);
+  }
+
+  let savedCount = 0;
+  for (const ayah of data.data.ayahs) {
+    const verseKey = `${surahNumber}:${ayah.numberInSurah}`;
+    const cleanText = cleanTafsirText(ayah.text || '');
+    if (cleanText) {
+      await saveTafsirOffline(16, verseKey, {
+        text: cleanText,
+        source: 'التفسير الميسر - مجمع الملك فهد لطباعة المصحف الشريف',
+        author: 'نخبة من العلماء بإشراف مجمع الملك فهد',
+      });
+      savedCount++;
+    }
+  }
+  return savedCount;
+}
+
+/**
+ * Download English translations for an entire page and store in IndexedDB
+ */
+export async function downloadPageTranslation(pageNumber: number): Promise<number> {
+  const res = await fetch(
+    `https://api.quran.com/api/v4/verses/by_page/${pageNumber}?words=false&translations=20`
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to download translation for page ${pageNumber}: HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  if (!data?.verses || !Array.isArray(data.verses)) {
+    throw new Error(`Invalid translation payload for page ${pageNumber}`);
+  }
+
+  let count = 0;
+  for (const v of data.verses) {
+    if (v.translations && v.translations[0]) {
+      const clean = cleanTranslationText(v.translations[0].text || '');
+      await saveTranslationOffline(20, v.verse_key, {
+        text: clean,
+        source: 'Saheeh International - Verified English Translation',
+        author: 'Saheeh International',
+      });
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * Download high-resolution scanned Mushaf page image and store as blob in IndexedDB
+ */
+export async function downloadMushafImagePage(pageNumber: number): Promise<number> {
+  let lastErr: Error | null = null;
+  for (let m = 0; m < MUSHAF_IMAGE_MIRRORS.length; m++) {
+    try {
+      const url = getMushafImageUrl(pageNumber, true, m);
+      const res = await fetch(url);
+      if (res.ok) {
+        const blob = await res.blob();
+        await saveMushafImageOffline(pageNumber, blob);
+        setWorkingMirrorIndex(m);
+        return blob.size;
+      }
+    } catch (e: any) {
+      lastErr = e instanceof Error ? e : new Error(String(e));
+    }
+  }
+  throw new Error(`Failed to download image for page ${pageNumber}: ${lastErr?.message || 'all mirrors failed'}`);
 }
 
 /**
@@ -616,21 +673,35 @@ export async function fetchSingleVerseData(verseKey: string): Promise<{
   let tafsirText = '';
   let tafsirSource = 'التفسير الميسر - مجمع الملك فهد لطباعة المصحف الشريف';
 
-  // 1. Fetch verse Arabic text and translation
-  try {
-    const res = await fetch(`https://api.quran.com/api/v4/verses/by_key/${verseKey}?words=false&translations=20`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.verse) {
-        textArabic = data.verse.text_uthmani || '';
-        if (data.verse.translations && data.verse.translations[0]) {
-          simpleMeaning = data.verse.translations[0].text?.replace(/<sup[^>]*>.*?<\/sup>/g, '').trim() || '';
+  // 1. Resolve verse Arabic text from bundled pages first
+  const targetPage = getPageForSurahAyah(surahNumber, ayahNumber);
+  if (targetPage) {
+    try {
+      const pageVerses = await fetchTajweedPage(targetPage);
+      const matched = pageVerses.find((v) => v.verse_key === verseKey);
+      if (matched) {
+        textArabic = matched.text_uthmani_tajweed.replace(/<[^>]+>/g, '').trim();
+      }
+    } catch {}
+  }
+
+  // Fallback to network if not loaded yet
+  if (!textArabic) {
+    try {
+      const res = await fetch(`https://api.quran.com/api/v4/verses/by_key/${verseKey}?words=false&translations=20`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.verse) {
+          textArabic = data.verse.text_uthmani || '';
+          if (data.verse.translations && data.verse.translations[0]) {
+            simpleMeaning = data.verse.translations[0].text?.replace(/<sup[^>]*>.*?<\/sup>/g, '').trim() || '';
+          }
         }
       }
-    }
-  } catch {}
+    } catch {}
+  }
 
-  // Fallback for Arabic text if not present
+  // Fallback for Arabic text if still not present
   if (!textArabic) {
     try {
       const fallbackRes = await fetch(`https://api.alquran.cloud/v1/ayah/${verseKey}`);
@@ -663,25 +734,41 @@ export async function fetchSingleVerseData(verseKey: string): Promise<{
   };
 }
 
-/**
- * High-Resolution Mushaf Page Image Mirrors (Verified Tajweed & King Fahd Complex)
- */
-export const getMushafImageUrl = (pageNumber: number, isTajweedScan: boolean = true, mirrorIndex: number = 0): string => {
+let inMemoryWorkingMirrorIndex = 0;
 
-  if (isTajweedScan) {
-    if (mirrorIndex === 0) {
-      // Verified Tajweed Mushaf (High-Resolution Color Scans on ivory paper)
-      return `https://raw.githubusercontent.com/QuranHub/quran-pages-images/main/easyquran.com/hafs-tajweed/${pageNumber}.jpg`;
-    } else {
-      // Verified King Fahd Glorious Quran Printing Complex
-      return `https://raw.githubusercontent.com/QuranHub/quran-pages-images/main/kfgqpc/hafs-wasat/${pageNumber}.jpg`;
-    }
-  } else {
-    if (mirrorIndex === 0) {
-      // King Fahd Complex Hafs
-      return `https://raw.githubusercontent.com/QuranHub/quran-pages-images/main/kfgqpc/hafs-wasat/${pageNumber}.jpg`;
-    } else {
-      return `https://raw.githubusercontent.com/QuranHub/quran-pages-images/main/easyquran.com/hafs-tajweed/${pageNumber}.jpg`;
-    }
+export function getWorkingMirrorIndex(): number {
+  return inMemoryWorkingMirrorIndex;
+}
+
+export function setWorkingMirrorIndex(idx: number): void {
+  if (idx >= 0 && idx < MUSHAF_IMAGE_MIRRORS.length) {
+    inMemoryWorkingMirrorIndex = idx;
   }
+}
+
+/**
+ * Ordered list of verified public Mushaf image mirrors.
+ * All serve the identical King Fahd Complex (kfgqpc/hafs-wasat) edition
+ * from the QuranHub repository and verified to return HTTP 200 for unpadded pages 1..604.
+ */
+export const MUSHAF_IMAGE_MIRRORS: ((p: number) => string)[] = [
+  // 1. Primary Source: raw.githubusercontent.com (unpadded: 1.jpg .. 604.jpg)
+  (p: number) => `https://raw.githubusercontent.com/QuranHub/quran-pages-images/master/kfgqpc/hafs-wasat/${p}.jpg`,
+  // 2. Global Statically CDN of the identical repository path
+  (p: number) => `https://cdn.statically.io/gh/QuranHub/quran-pages-images/master/kfgqpc/hafs-wasat/${p}.jpg`,
+  // 3. Global jsDelivr CDN of the identical repository path
+  (p: number) => `https://cdn.jsdelivr.net/gh/QuranHub/quran-pages-images@master/kfgqpc/hafs-wasat/${p}.jpg`,
+  // 4. Fastly jsDelivr CDN of the identical repository path
+  (p: number) => `https://fastly.jsdelivr.net/gh/QuranHub/quran-pages-images@master/kfgqpc/hafs-wasat/${p}.jpg`,
+];
+
+export const getMushafImageMirrorsCount = (): number => MUSHAF_IMAGE_MIRRORS.length;
+
+/**
+ * High-Resolution Mushaf Page Image Mirrors (Verified King Fahd Complex & Academic Archives)
+ */
+export const getMushafImageUrl = (pageNumber: number, _isTajweedScan: boolean = true, mirrorIndex?: number): string => {
+  const index = typeof mirrorIndex === 'number' ? mirrorIndex : inMemoryWorkingMirrorIndex;
+  const safeIndex = index >= 0 && index < MUSHAF_IMAGE_MIRRORS.length ? index : 0;
+  return MUSHAF_IMAGE_MIRRORS[safeIndex](pageNumber);
 };

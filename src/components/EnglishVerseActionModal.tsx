@@ -12,6 +12,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { triggerSuccessHaptic, triggerSelectionHaptic } from '../lib/haptics';
+import { ModalShell } from './ui/ModalShell';
+import { ENABLE_VERSE_AUDIO } from '../config';
 
 export interface EnglishVerseActionTarget {
   verseKey: string;
@@ -57,7 +59,9 @@ export const EnglishVerseActionModal: React.FC<EnglishVerseActionModalProps> = (
   const handleCopy = async () => {
     try {
       const formatted = `«${verse.textArabic}»\n\n"${verse.textEnglish}"\n\n— Surah ${verse.surahNameEn} (${verse.surahNameAr}) ${verse.verseKey}\n🌿 Thabat • English Quran Reader`;
-      await navigator.clipboard.writeText(formatted);
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(formatted);
+      }
       triggerSuccessHaptic();
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
@@ -77,71 +81,61 @@ export const EnglishVerseActionModal: React.FC<EnglishVerseActionModalProps> = (
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200"
-      onClick={onClose}
-    >
-      <div
-        className="w-full sm:max-w-lg bg-[#0c231d] border border-[#d4af37]/30 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] text-stone-100 animate-in slide-in-from-bottom duration-300"
-        onClick={(e) => e.stopPropagation()}
-        dir="ltr"
-      >
-        {/* Header */}
-        <div className="px-5 py-4 bg-[#091a15] border-b border-[#d4af37]/20 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="px-2.5 py-1 rounded-lg bg-[#d4af37]/15 border border-[#d4af37]/30 text-[#d4af37] font-mono font-bold text-xs">
-              {verse.verseKey}
-            </span>
-            <div>
-              <h3 className="font-bold text-sm text-stone-100 flex items-center gap-1.5">
-                <span>Surah {verse.surahNameEn}</span>
-                <span className="font-amiri text-stone-400">({verse.surahNameAr})</span>
-              </h3>
-              {verse.surahMeaningEn && (
-                <p className="text-[11px] text-[#d4af37]/80">"{verse.surahMeaningEn}" • Page {verse.pageNumber}</p>
-              )}
-            </div>
+    <ModalShell
+      open={isOpen}
+      onClose={onClose}
+      variant="sheet"
+      maxWidthClass="max-w-lg"
+      dir="ltr"
+      title={
+        <div className="flex items-center gap-2.5">
+          <span className="px-2.5 py-1 rounded-lg bg-[var(--badge-bg)] border border-[var(--badge-border)] text-[var(--badge-text)] font-mono font-bold text-xs">
+            {verse.verseKey}
+          </span>
+          <div>
+            <h3 className="font-bold text-sm text-[var(--text)] flex items-center gap-1.5 line-clamp-1">
+              <span>Surah {verse.surahNameEn}</span>
+              <span className="font-amiri text-[var(--text-muted)]">({verse.surahNameAr})</span>
+            </h3>
+            {verse.surahMeaningEn && (
+              <p className="text-[11px] text-[var(--accent-fg)] line-clamp-1">"{verse.surahMeaningEn}" • Page {verse.pageNumber}</p>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-stone-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
+      }
+      bodyClassName="bg-[var(--surface)] text-[var(--text)] p-0"
+    >
 
         {/* Verse Snippet Preview */}
-        <div className="p-5 overflow-y-auto space-y-4 max-h-[45vh] bg-[#0a201a]/50 scrollbar-thin">
-          <div dir="rtl" className="text-right font-amiri font-bold text-xl sm:text-2xl leading-relaxed text-[#f3f4f6]">
+        <div className="p-5 overflow-y-auto space-y-4 max-h-[45vh] bg-[var(--surface-2)] scrollbar-thin">
+          <div dir="rtl" className="text-right font-amiri font-bold text-xl sm:text-2xl leading-relaxed text-[var(--text)]">
             {verse.textArabic}
           </div>
-          <div className="text-left font-sans text-sm sm:text-base leading-relaxed text-[#d1d5db] border-t border-[#d4af37]/15 pt-3">
+          <div className="text-left font-sans text-sm sm:text-base leading-relaxed text-[var(--text-muted)] border-t border-[var(--border-subtle)] pt-3">
             {verse.textEnglish}
           </div>
         </div>
 
         {/* Action Buttons Grid */}
-        <div className="p-4 bg-[#091a15] border-t border-[#d4af37]/20 grid grid-cols-2 gap-2.5">
+        <div className="p-4 bg-[var(--surface)] border-t border-[var(--border)] grid grid-cols-2 gap-2.5">
           {/* Copy Button */}
           <button
             type="button"
             onClick={handleCopy}
             className={`flex items-center justify-center gap-2 px-4 py-3 rounded-2xl font-bold text-xs transition-all cursor-pointer border ${
               copied
-                ? 'bg-emerald-600/30 border-emerald-500 text-emerald-300'
-                : 'bg-[#14352b] hover:bg-[#1a4437] border-[#d4af37]/20 text-stone-200'
+                ? 'bg-[var(--success-soft)] border-[var(--border-strong)] text-[var(--success-soft-text)]'
+                : 'bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] border-[var(--border)] text-[var(--text)]'
             }`}
           >
             {copied ? (
               <>
-                <Check className="w-4 h-4 text-emerald-400" />
+                <Check className="w-4 h-4 text-[var(--success)]" />
                 <span>Copied to Clipboard!</span>
               </>
             ) : (
               <>
-                <Copy className="w-4 h-4 text-[#d4af37]" />
+                <Copy className="w-4 h-4 text-[var(--accent-fg)]" />
                 <span>Copy Verse</span>
               </>
             )}
@@ -154,34 +148,36 @@ export const EnglishVerseActionModal: React.FC<EnglishVerseActionModalProps> = (
               onClose();
               onOpenShareModal();
             }}
-            className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl font-bold text-xs bg-[#14352b] hover:bg-[#1a4437] border border-[#d4af37]/20 text-stone-200 transition-all cursor-pointer"
+            className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl font-bold text-xs bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] border border-[var(--border)] text-[var(--text)] transition-all cursor-pointer"
           >
-            <Share2 className="w-4 h-4 text-[#d4af37]" />
+            <Share2 className="w-4 h-4 text-[var(--accent-fg)]" />
             <span>Share Card</span>
           </button>
 
           {/* Audio Recitation */}
-          <button
-            type="button"
-            onClick={handleAudio}
-            className={`flex items-center justify-center gap-2 px-4 py-3 rounded-2xl font-bold text-xs transition-all cursor-pointer border ${
-              isPlayingAudio
-                ? 'bg-[#d4af37]/20 border-[#d4af37] text-[#d4af37]'
-                : 'bg-[#14352b] hover:bg-[#1a4437] border-[#d4af37]/20 text-stone-200'
-            }`}
-          >
-            {isPlayingAudio ? (
-              <>
-                <VolumeX className="w-4 h-4 text-[#d4af37] animate-pulse" />
-                <span>Pause Audio</span>
-              </>
-            ) : (
-              <>
-                <Volume2 className="w-4 h-4 text-[#d4af37]" />
-                <span>Listen Audio</span>
-              </>
-            )}
-          </button>
+          {ENABLE_VERSE_AUDIO && (
+            <button
+              type="button"
+              onClick={handleAudio}
+              className={`flex items-center justify-center gap-2 px-4 py-3 rounded-2xl font-bold text-xs transition-all cursor-pointer border ${
+                isPlayingAudio
+                  ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] text-[var(--accent-soft-text)]'
+                  : 'bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] border-[var(--border)] text-[var(--text)]'
+              }`}
+            >
+              {isPlayingAudio ? (
+                <>
+                  <VolumeX className="w-4 h-4 text-[var(--accent-fg)] animate-pulse" />
+                  <span>Pause Audio</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 className="w-4 h-4 text-[var(--accent-fg)]" />
+                  <span>Listen Audio</span>
+                </>
+              )}
+            </button>
+          )}
 
           {/* Bookmark Toggle */}
           <button
@@ -189,8 +185,8 @@ export const EnglishVerseActionModal: React.FC<EnglishVerseActionModalProps> = (
             onClick={handleBookmark}
             className={`flex items-center justify-center gap-2 px-4 py-3 rounded-2xl font-bold text-xs transition-all cursor-pointer border ${
               isBookmarked
-                ? 'bg-[#d4af37] text-stone-950 font-extrabold border-[#d4af37]'
-                : 'bg-[#14352b] hover:bg-[#1a4437] border-[#d4af37]/20 text-stone-200'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] font-extrabold border-[var(--border-strong)]'
+                : 'bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] border-[var(--border)] text-[var(--text)]'
             }`}
           >
             {isBookmarked ? (
@@ -200,7 +196,7 @@ export const EnglishVerseActionModal: React.FC<EnglishVerseActionModalProps> = (
               </>
             ) : (
               <>
-                <Bookmark className="w-4 h-4 text-[#d4af37]" />
+                <Bookmark className="w-4 h-4 text-[var(--accent-fg)]" />
                 <span>Bookmark Page</span>
               </>
             )}
@@ -213,14 +209,13 @@ export const EnglishVerseActionModal: React.FC<EnglishVerseActionModalProps> = (
               onClose();
               onOpenTafsir();
             }}
-            className="col-span-2 flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs bg-gradient-to-r from-[#d4af37]/20 via-[#d4af37]/30 to-[#d4af37]/20 hover:from-[#d4af37]/30 hover:to-[#d4af37]/40 border border-[#d4af37]/40 text-[#fde047] transition-all cursor-pointer"
+            className="col-span-2 flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs bg-[var(--primary)] hover:bg-[var(--primary-hover)] border border-[var(--border-strong)] text-[var(--on-primary)] transition-all cursor-pointer"
           >
-            <BookOpen className="w-4 h-4 text-[#d4af37]" />
+            <BookOpen className="w-4 h-4" />
             <span>Open Tafsir & Deep Contemplation</span>
-            <Sparkles className="w-3.5 h-3.5 text-[#d4af37]" />
+            <Sparkles className="w-3.5 h-3.5" />
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 };

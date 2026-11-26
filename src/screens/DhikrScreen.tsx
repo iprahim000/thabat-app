@@ -20,6 +20,7 @@ import {
   Bookmark,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { ModalShell } from '../components/ui/ModalShell';
 import { DHIKR_ITEMS } from '../data/initialData';
 import {
   triggerHapticTap,
@@ -308,11 +309,11 @@ export const DhikrScreen: React.FC = () => {
           onClick={() => setViewMode('misbaha')}
           className={`flex-1 min-h-[44px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-all ${
             viewMode === 'misbaha'
-              ? 'bg-[var(--primary)] text-white shadow-xs'
-              : 'text-[var(--text-muted)] hover:text-[var(--color-surface-text-primary)]'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+              : 'text-[var(--text-muted)] hover:text-[var(--text)]'
           }`}
         >
-          <Sparkles className="w-4 h-4 text-[var(--color-brand-accent)]" />
+          <Sparkles className="w-4 h-4" />
           <span>{isAr ? 'السبحة الذكية' : 'Smart Misbaha'}</span>
         </button>
 
@@ -321,11 +322,11 @@ export const DhikrScreen: React.FC = () => {
           onClick={() => setViewMode('collection')}
           className={`flex-1 min-h-[44px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-all ${
             viewMode === 'collection'
-              ? 'bg-[var(--primary)] text-white shadow-xs'
-              : 'text-[var(--text-muted)] hover:text-[var(--color-surface-text-primary)]'
+              ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+              : 'text-[var(--text-muted)] hover:text-[var(--text)]'
           }`}
         >
-          <ListFilter className="w-4 h-4 text-[var(--color-brand-accent)]" />
+          <ListFilter className="w-4 h-4" />
           <span>{isAr ? 'موسوعة الأذكار والأوراد' : 'Adhkar Encyclopedia'}</span>
         </button>
       </div>
@@ -336,7 +337,7 @@ export const DhikrScreen: React.FC = () => {
       {viewMode === 'misbaha' && (
         <div className="space-y-6">
           {/* Header Selector Card */}
-          <div className="spiritual-card rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 font-tajawal">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 font-tajawal">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-semibold text-[var(--text-muted)]">
                 {t('changeDhikr')}
@@ -349,8 +350,8 @@ export const DhikrScreen: React.FC = () => {
                   onClick={handleToggleHaptics}
                   className={`min-h-[44px] px-3 py-1.5 rounded-xl border flex items-center gap-1.5 text-xs font-bold cursor-pointer transition-colors ${
                     hapticsOn
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700'
-                      : 'bg-[var(--surface-muted)] text-[var(--text-muted)] border-[var(--border)]'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-soft-text)] border-[var(--border-strong)]'
+                      : 'bg-[var(--surface-2)] text-[var(--text-muted)] border-[var(--border)]'
                   }`}
                   title={isAr ? 'تفعيل / تعطيل الاهتزاز اللمسي' : 'Toggle Haptic Feedback'}
                 >
@@ -380,8 +381,8 @@ export const DhikrScreen: React.FC = () => {
                     onClick={() => selectDhikr(item)}
                     className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer font-tajawal ${
                       isSelected
-                        ? 'bg-[var(--primary)] text-white shadow-xs scale-105 border border-[var(--color-brand-accent)]/40'
-                        : 'bg-[var(--surface)] text-[var(--color-surface-text-primary)] hover:bg-[var(--surface-muted)] border border-[var(--border)]'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs scale-105 border border-[var(--border-strong)]'
+                        : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--accent-soft)] border border-[var(--border)]'
                     }`}
                   >
                     {isAr ? item.textAr : item.textEn} <span className="font-mono">({itemTarget})</span>
@@ -392,10 +393,10 @@ export const DhikrScreen: React.FC = () => {
           </div>
 
           {/* Main Tasbeeh Counter Interaction Area */}
-          <div className="bg-gradient-to-b from-[var(--surface)] to-[var(--surface-muted)] border border-[var(--color-brand-accent)]/30 rounded-3xl p-6 sm:p-8 shadow-sm text-center space-y-6 relative font-tajawal">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-6 sm:p-8 shadow-sm text-center space-y-6 relative font-tajawal">
             {/* Active Dhikr Display */}
             <div className="space-y-2">
-              <h2 className="text-2xl sm:text-3xl font-amiri font-bold text-[var(--color-surface-text-primary)] leading-relaxed">
+              <h2 className="text-2xl sm:text-3xl font-amiri font-bold text-[var(--text)] leading-relaxed">
                 {activeDhikr.textAr}
               </h2>
 
@@ -408,21 +409,21 @@ export const DhikrScreen: React.FC = () => {
             </div>
 
             {/* Stats Summary Bar */}
-            <div className="flex items-center justify-center gap-3 text-xs font-semibold text-[var(--color-surface-text-primary)] flex-wrap">
-              <div className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] flex items-center gap-1.5">
+            <div className="flex items-center justify-center gap-3 text-xs font-semibold text-[var(--text)] flex-wrap">
+              <div className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] flex items-center gap-1.5">
                 <span className="text-[var(--text-muted)]">{t('todayTotal')}:</span>
-                <span className="font-mono text-[var(--primary)] font-bold">{todayTotal}</span>
+                <span className="font-mono text-[var(--accent-fg)] font-bold">{todayTotal}</span>
               </div>
 
               <button
                 type="button"
                 onClick={handleOpenEdit}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--accent-soft)] border border-[var(--border)] flex items-center gap-1.5 cursor-pointer transition-colors"
                 title={t('editTarget')}
               >
                 <Sliders className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 <span className="text-[var(--text-muted)]">{t('customTarget')}:</span>
-                <span className="font-mono font-bold text-[var(--color-surface-text-primary)]">{effectiveTarget}</span>
+                <span className="font-mono font-bold text-[var(--text)]">{effectiveTarget}</span>
               </button>
             </div>
 
@@ -431,16 +432,17 @@ export const DhikrScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={handleTapCount}
-                className="w-56 h-56 sm:w-64 sm:h-64 rounded-full bg-gradient-to-tr from-[var(--primary)] via-[var(--color-brand-primary-hover)] to-[var(--primary)] hover:scale-[1.02] active:scale-95 text-white shadow-xl flex flex-col items-center justify-center p-6 border-4 border-[var(--color-brand-accent)]/40 ring-8 ring-[var(--color-brand-accent)]/10 select-none cursor-pointer group transition-all"
+                style={{ background: 'var(--hero-bg)', color: 'var(--on-hero)' }}
+                className="w-56 h-56 sm:w-64 sm:h-64 rounded-full hover:scale-[1.02] active:scale-95 shadow-md flex flex-col items-center justify-center p-6 border-4 border-[var(--hero-border)] ring-8 ring-[var(--focus-ring)]/15 select-none cursor-pointer group transition-all"
               >
-                <span className="text-5xl sm:text-6xl font-extrabold font-mono tracking-wider drop-shadow-sm group-active:scale-105 transition-transform text-white">
+                <span className="text-5xl sm:text-6xl font-extrabold font-mono tracking-wider group-active:scale-105 transition-transform text-[var(--on-hero)]">
                   {dhikrCount}
                 </span>
-                <span className="text-xs text-[var(--color-brand-accent)] mt-2 font-medium font-tajawal flex items-center gap-1">
-                  {hapticsOn && <Vibrate className="w-3 h-3 text-[var(--color-brand-accent)]" />}
+                <span className="text-xs text-[var(--on-hero)] mt-2 font-bold font-tajawal flex items-center gap-1">
+                  {hapticsOn && <Vibrate className="w-3 h-3" />}
                   <span>{t('tapToCount')}</span>
                 </span>
-                <span className="text-xs font-mono text-emerald-100/80 mt-1">
+                <span className="text-xs font-mono text-[var(--on-hero-muted)] mt-1">
                   {t('customTarget')}:{' '}
                   <span dir="ltr" className="inline-block" style={{ unicodeBidi: 'isolate' }}>
                     {dhikrCount} / {effectiveTarget}
@@ -451,8 +453,8 @@ export const DhikrScreen: React.FC = () => {
 
             {/* Target Reached Status */}
             {isTargetCompleted && (
-              <div className="p-3 bg-[var(--surface)] border border-[var(--color-brand-accent)] rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-[var(--color-surface-text-primary)]">
-                <CheckCircle2 className="w-4 h-4 text-[var(--color-brand-accent)]" />
+              <div className="p-3 bg-[var(--success-soft)] border border-[var(--success)]/40 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-[var(--success-soft-text)]">
+                <CheckCircle2 className="w-4 h-4 text-[var(--success)]" />
                 <span>{t('targetReached')}</span>
               </div>
             )}
@@ -462,7 +464,7 @@ export const DhikrScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={resetDhikr}
-                className="min-h-[44px] min-w-[44px] flex items-center gap-1.5 px-4 py-2 bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--color-surface-text-primary)] border border-[var(--border)] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center gap-1.5 px-4 py-2 bg-[var(--surface-2)] hover:bg-[var(--accent-soft)] text-[var(--text)] border border-[var(--border)] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{t('reset')}</span>
@@ -472,14 +474,14 @@ export const DhikrScreen: React.FC = () => {
 
           {/* Fadl / Reward Box */}
           <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 shadow-xs flex items-start gap-3.5">
-            <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 shrink-0">
+            <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-fg)] shrink-0">
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-0.5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--accent-fg)] mb-0.5">
                 {isAr ? 'فضل هذا الذكر وثوابه' : 'Virtue & Spiritual Reward'}
               </h4>
-              <p className="text-sm font-medium text-[var(--color-surface-text-primary)]">
+              <p className="text-sm font-medium text-[var(--text)]">
                 {isAr ? activeDhikr.rewardAr : activeDhikr.rewardEn}
               </p>
             </div>
@@ -493,14 +495,14 @@ export const DhikrScreen: React.FC = () => {
       {viewMode === 'collection' && (
         <div className="space-y-5 font-tajawal">
           {/* Sub-Tabs: Full Encyclopedia vs Daily Habits Checklist */}
-          <div className="flex items-center gap-2 p-1 bg-[var(--surface-muted)] rounded-xl border border-[var(--border)]">
+          <div className="flex items-center gap-2 p-1 bg-[var(--surface-2)] rounded-xl border border-[var(--border)]">
             <button
               type="button"
               onClick={() => setCollectionSubTab('encyclopedia')}
               className={`flex-1 min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 collectionSubTab === 'encyclopedia'
-                  ? 'bg-[var(--primary)] text-white shadow-xs'
-                  : 'text-[var(--text-muted)] hover:text-[var(--color-surface-text-primary)]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" />
@@ -512,8 +514,8 @@ export const DhikrScreen: React.FC = () => {
               onClick={() => setCollectionSubTab('checklist')}
               className={`flex-1 min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 collectionSubTab === 'checklist'
-                  ? 'bg-[var(--primary)] text-white shadow-xs'
-                  : 'text-[var(--text-muted)] hover:text-[var(--color-surface-text-primary)]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
@@ -536,13 +538,13 @@ export const DhikrScreen: React.FC = () => {
                       ? 'ابحث في الأذكار والأدعية والأحاديث والمصادر...'
                       : 'Search adhkar, duas, hadiths, or sources...'
                   }
-                  className="w-full min-h-[44px] ps-10 pe-10 py-2.5 rounded-2xl bg-[var(--surface)] text-[var(--color-surface-text-primary)] border border-[var(--border)] placeholder-[var(--text-muted)] text-sm focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)] transition-all"
+                  className="w-full min-h-[44px] ps-10 pe-10 py-2.5 rounded-2xl bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] transition-all"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute top-1/2 -translate-y-1/2 end-1.5 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--color-surface-text-primary)] cursor-pointer"
+                    className="absolute top-1/2 -translate-y-1/2 end-1.5 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                     aria-label={isAr ? 'مسح البحث' : 'Clear search'}
                   >
                     <X className="w-4 h-4" />
@@ -550,7 +552,7 @@ export const DhikrScreen: React.FC = () => {
                 )}
               </div>
 
-              {/* Group filter pills (الكل، أذكار، أدعية، أحاديث، المحفوظات) */}
+              {/* Group filter pills */}
               <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
                 {[
                   { id: 'all' as EncGroupKey, ar: 'جميع الأبواب', en: 'All Groups', icon: <Sparkles className="w-3.5 h-3.5" /> },
@@ -571,8 +573,8 @@ export const DhikrScreen: React.FC = () => {
                       }}
                       className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
                         isSel
-                          ? 'bg-[var(--primary)] text-white shadow-xs scale-102 border border-[var(--color-brand-accent)]/40'
-                          : 'bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--color-surface-text-primary)] hover:bg-[var(--surface-muted)] border border-[var(--border)]'
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs scale-102 border border-[var(--border-strong)]'
+                          : 'bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] border border-[var(--border)]'
                       }`}
                     >
                       {grp.icon}
@@ -582,7 +584,7 @@ export const DhikrScreen: React.FC = () => {
                 })}
               </div>
 
-              {/* Section Pills Carousel (Hidden in Saved view) */}
+              {/* Section Pills Carousel */}
               {selectedEncGroup !== 'saved' && (
                 <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
                   <button
@@ -593,8 +595,8 @@ export const DhikrScreen: React.FC = () => {
                     }}
                     className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
                       selectedEncSection === 'all'
-                        ? 'bg-[var(--surface)] text-[var(--primary)] border-2 border-[var(--primary)] font-extrabold shadow-2xs'
-                        : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--color-surface-text-primary)] border border-[var(--border)]'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-soft-text)] border-2 border-[var(--border-strong)] font-extrabold shadow-2xs'
+                        : 'bg-[var(--surface-2)] text-[var(--text-muted)] hover:text-[var(--text)] border border-[var(--border)]'
                     }`}
                   >
                     {isAr ? 'كافة الفصول' : 'All Chapters'}
@@ -612,8 +614,8 @@ export const DhikrScreen: React.FC = () => {
                         }}
                         className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
                           isSecSel
-                            ? 'bg-[var(--surface)] text-[var(--primary)] border-2 border-[var(--primary)] font-extrabold shadow-2xs'
-                            : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--color-surface-text-primary)] border border-[var(--border)]'
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent-soft-text)] border-2 border-[var(--border-strong)] font-extrabold shadow-2xs'
+                            : 'bg-[var(--surface-2)] text-[var(--text-muted)] hover:text-[var(--text)] border border-[var(--border)]'
                         }`}
                       >
                         <span>{isAr ? sec.titleAr : sec.titleEn}</span>
@@ -637,8 +639,8 @@ export const DhikrScreen: React.FC = () => {
                     onClick={() => setIsReadingMode(false)}
                     className={`min-h-[44px] px-3 py-1.5 rounded-xl border flex items-center gap-1.5 text-xs font-bold cursor-pointer transition-colors ${
                       !isReadingMode
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                        : 'bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--primary)]'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--border-strong)]'
+                        : 'bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text)]'
                     }`}
                     title={isAr ? 'عرض القائمة' : 'List View'}
                   >
@@ -656,8 +658,8 @@ export const DhikrScreen: React.FC = () => {
                     }}
                     className={`min-h-[44px] px-3 py-1.5 rounded-xl border flex items-center gap-1.5 text-xs font-bold cursor-pointer transition-colors disabled:opacity-40 disabled:pointer-events-none ${
                       isReadingMode
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                        : 'bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--primary)]'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--border-strong)]'
+                        : 'bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text)]'
                     }`}
                     title={isAr ? 'وضع القراءة المسترسلة' : 'Reading Mode'}
                   >
@@ -670,7 +672,7 @@ export const DhikrScreen: React.FC = () => {
               {/* Empty state */}
               {filteredEncItems.length === 0 && (
                 <div className="p-8 text-center bg-[var(--surface)] rounded-2xl border border-[var(--border)] space-y-2">
-                  <p className="text-sm font-bold text-[var(--color-surface-text-primary)]">
+                  <p className="text-sm font-bold text-[var(--text)]">
                     {selectedEncGroup === 'saved'
                       ? isAr
                         ? 'لا توجد عناصر محفوظة في المفضلة بعد'
@@ -700,7 +702,7 @@ export const DhikrScreen: React.FC = () => {
                       type="button"
                       disabled={readingIndex === 0}
                       onClick={handlePrevReadingItem}
-                      className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-[var(--border)] text-xs font-bold flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--primary)] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-[var(--border)] text-xs font-bold flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--accent-fg)] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                       aria-label={isAr ? 'الذكر السابق' : 'Previous dhikr'}
                     >
                       {isRTL ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -708,7 +710,7 @@ export const DhikrScreen: React.FC = () => {
                     </button>
 
                     <div className="flex flex-col items-center text-center">
-                      <span className="text-xs font-bold text-[var(--color-surface-text-primary)]">
+                      <span className="text-xs font-bold text-[var(--text)]">
                         {isAr
                           ? `الذكر ${toArabicNumeral(readingIndex + 1)} من ${toArabicNumeral(filteredEncItems.length)}`
                           : `Item ${readingIndex + 1} of ${filteredEncItems.length}`}
@@ -732,7 +734,7 @@ export const DhikrScreen: React.FC = () => {
                       type="button"
                       disabled={readingIndex >= filteredEncItems.length - 1}
                       onClick={handleNextReadingItem}
-                      className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-[var(--border)] text-xs font-bold flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--primary)] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-[var(--border)] text-xs font-bold flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--accent-fg)] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                       aria-label={isAr ? 'الذكر التالي' : 'Next dhikr'}
                     >
                       <span>{isAr ? 'التالي' : 'Next'}</span>
@@ -740,7 +742,7 @@ export const DhikrScreen: React.FC = () => {
                     </button>
                   </div>
 
-                  {/* Active Card with gold border (isActive=true) */}
+                  {/* Active Card */}
                   <EncItemCard
                     item={currentReadingItem}
                     index={readingIndex}
@@ -780,7 +782,7 @@ export const DhikrScreen: React.FC = () => {
 
               {/* Bottom Notice for Religious Text Integrity */}
               <footer className="mt-6 p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] text-center text-xs text-[var(--text-muted)] space-y-1">
-                <p className="font-tajawal font-medium text-[var(--color-surface-text-primary)]">
+                <p className="font-tajawal font-medium text-[var(--text)]">
                   {isAr
                     ? 'النصوص منقولة من حصن المسلم ومصادر الحديث المعتمدة، وللتأكد راجع الكتب الأصلية.'
                     : 'Texts are sourced from Hisn al-Muslim and authenticated Hadith collections. Please refer to original references for verification.'}
@@ -808,8 +810,8 @@ export const DhikrScreen: React.FC = () => {
                       onClick={() => setSelectedCategory(cat.id)}
                       className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
                         isSelected
-                          ? 'bg-[var(--primary)] text-white shadow-xs scale-102 border border-[var(--color-brand-accent)]/40'
-                          : 'bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--color-surface-text-primary)] border border-[var(--border)]'
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs scale-102 border border-[var(--border-strong)]'
+                          : 'bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] border border-[var(--border)]'
                       }`}
                     >
                       {cat.icon}
@@ -820,22 +822,22 @@ export const DhikrScreen: React.FC = () => {
               </div>
 
               {/* Category Progress Summary Card */}
-              <div className="spiritual-card rounded-2xl p-4 sm:p-5 shadow-xs space-y-2.5">
-                <div className="flex items-center justify-between text-xs font-bold text-[var(--color-surface-text-primary)]">
+              <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-xs space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-bold text-[var(--text)]">
                   <span>
                     {isAr
                       ? `أكملت ${categoryCompletedItems} من ${categoryTotalItems} أذكار اليوم`
                       : `Completed ${categoryCompletedItems} of ${categoryTotalItems} adhkar today`}
                   </span>
-                  <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                  <span className="font-mono text-[var(--accent-fg)]">
                     {categoryProgressPercent}%
                   </span>
                 </div>
 
-                <div className="w-full bg-[var(--border)] h-2.5 rounded-full overflow-hidden">
+                <div className="w-full bg-[var(--surface-2)] border border-[var(--border-subtle)] h-2.5 rounded-full overflow-hidden">
                   <div
                     style={{ width: `${categoryProgressPercent}%` }}
-                    className="h-full bg-gradient-to-r from-[var(--primary)] to-emerald-500 rounded-full transition-all duration-500"
+                    className="h-full bg-[var(--primary)] rounded-full transition-all duration-500"
                   />
                 </div>
               </div>
@@ -852,27 +854,27 @@ export const DhikrScreen: React.FC = () => {
                       key={item.id}
                       className={`p-4 sm:p-5 rounded-2xl border transition-all space-y-3 ${
                         isDone
-                          ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/40'
-                          : 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--color-brand-accent)]/50'
+                          ? 'bg-[var(--success-soft)]/30 border-[var(--success)]/40'
+                          : 'bg-[var(--surface)] border-[var(--border)] hover:border-[var(--border-strong)]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="space-y-1 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             {item.categoryAr && (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--surface-muted)] text-[var(--primary)] border border-[var(--border)]">
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--badge-bg)] text-[var(--badge-text)] border border-[var(--badge-border)]">
                                 {isAr ? item.categoryAr : item.categoryEn}
                               </span>
                             )}
                             {isDone && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--success-soft)] text-[var(--success-soft-text)]">
                                 <Check className="w-3 h-3 stroke-[3]" />
                                 <span>{isAr ? 'مكتمل' : 'Completed'}</span>
                               </span>
                             )}
                           </div>
 
-                          <p className="text-base sm:text-lg font-amiri font-bold text-[var(--color-surface-text-primary)] leading-relaxed pt-1">
+                          <p className="text-base sm:text-lg font-amiri font-bold text-[var(--text)] leading-relaxed pt-1">
                             {item.textAr}
                           </p>
 
@@ -883,14 +885,14 @@ export const DhikrScreen: React.FC = () => {
                       </div>
 
                       {/* Reward note */}
-                      <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 p-2.5 rounded-xl border border-amber-200/50 dark:border-amber-900/30">
+                      <div className="text-xs text-[var(--accent-soft-text)] bg-[var(--accent-soft)] p-2.5 rounded-xl border border-[var(--border-subtle)]">
                         <span className="font-bold">{isAr ? 'الفضل: ' : 'Reward: '}</span>
                         <span>{isAr ? item.rewardAr : item.rewardEn}</span>
                       </div>
 
                       {/* Bottom Counter Bar & Actions */}
-                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border)] flex-wrap">
-                        <div className="flex items-center gap-2 text-xs font-mono font-bold text-[var(--color-surface-text-primary)]">
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)] flex-wrap">
+                        <div className="flex items-center gap-2 text-xs font-mono font-bold text-[var(--text)]">
                           <span dir="ltr" className="inline-block" style={{ unicodeBidi: 'isolate' }}>
                             {count} / {target}
                           </span>
@@ -913,9 +915,9 @@ export const DhikrScreen: React.FC = () => {
                               }
                               incrementDhikr();
                             }}
-                            className="min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:opacity-95 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                            className="min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
                           >
-                            <Sparkles className="w-3.5 h-3.5 text-[var(--color-brand-accent)]" />
+                            <Sparkles className="w-3.5 h-3.5" />
                             <span>+1</span>
                           </button>
 
@@ -925,7 +927,7 @@ export const DhikrScreen: React.FC = () => {
                               selectDhikr(item);
                               setViewMode('misbaha');
                             }}
-                            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-muted)] hover:bg-[var(--surface)] text-[var(--color-surface-text-primary)] border border-[var(--border)] text-xs font-semibold cursor-pointer transition-colors"
+                            className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--accent-soft)] text-[var(--text)] border border-[var(--border)] text-xs font-semibold cursor-pointer transition-colors"
                           >
                             {isAr ? 'السبحة' : 'Misbaha'}
                           </button>
@@ -941,75 +943,66 @@ export const DhikrScreen: React.FC = () => {
       )}
 
       {/* Target Customization Modal / Dialog */}
-      {isEditingTarget && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--color-surface-text-primary)]">
-                {t('editTarget')} - {isAr ? activeDhikr.textAr : activeDhikr.textEn}
-              </h3>
+      <ModalShell
+        open={isEditingTarget}
+        onClose={() => setIsEditingTarget(false)}
+        variant="sheet"
+        maxWidthClass="max-w-sm"
+        dir={isAr ? 'rtl' : 'ltr'}
+        title={`${t('editTarget')} - ${isAr ? activeDhikr.textAr : activeDhikr.textEn}`}
+        bodyClassName="p-5 space-y-4"
+      >
+        {/* Quick preset buttons */}
+        <div className="space-y-1.5">
+          <span className="text-xs font-medium text-[var(--text-muted)]">
+            {isAr ? 'خيارات سريعة:' : 'Quick Presets:'}
+          </span>
+          <div className="flex gap-2">
+            {[33, 100, 500, 1000].map((val) => (
               <button
+                key={val}
                 type="button"
-                onClick={() => setIsEditingTarget(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--color-surface-text-primary)] cursor-pointer"
+                onClick={() => handleQuickPreset(val)}
+                className="flex-1 min-h-[44px] py-1.5 text-xs font-bold rounded-lg bg-[var(--surface-2)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-soft-text)] text-[var(--text)] transition-colors cursor-pointer border border-[var(--border)]"
               >
-                <X className="w-4 h-4" />
+                {val}
               </button>
-            </div>
-
-            {/* Quick preset buttons */}
-            <div className="space-y-1.5">
-              <span className="text-xs font-medium text-[var(--text-muted)]">
-                {isAr ? 'خيارات سريعة:' : 'Quick Presets:'}
-              </span>
-              <div className="flex gap-2">
-                {[33, 100, 500, 1000].map((val) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => handleQuickPreset(val)}
-                    className="flex-1 min-h-[44px] py-1.5 text-xs font-bold rounded-lg bg-[var(--surface-muted)] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-600 dark:hover:text-emerald-400 text-[var(--color-surface-text-primary)] transition-colors cursor-pointer border border-transparent hover:border-emerald-300 dark:hover:border-emerald-700"
-                  >
-                    {val}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Manual input */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-[var(--text-muted)]">
-                {t('customTarget')} (1 - 100,000):
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  min="1"
-                  max="100000"
-                  value={customInput}
-                  onChange={(e) => {
-                    setCustomInput(e.target.value);
-                    setInputError('');
-                  }}
-                  className="flex-1 min-h-[44px] px-3 py-2 text-sm rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--color-surface-text-primary)] font-mono focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
-                  dir="ltr"
-                />
-                <button
-                  type="button"
-                  onClick={handleSaveTarget}
-                  className="min-h-[44px] px-4 py-2 bg-[var(--primary)] hover:opacity-95 text-white rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-xs"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>{t('save')}</span>
-                </button>
-              </div>
-              {inputError && (
-                <p className="text-xs text-rose-500 font-medium">{inputError}</p>
-              )}
-            </div>
+            ))}
           </div>
         </div>
-      )}
+
+        {/* Manual input */}
+        <div className="space-y-1.5">
+          <label className="block text-xs font-medium text-[var(--text-muted)]">
+            {t('customTarget')} (1 - 100,000):
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="number"
+              min="1"
+              max="100000"
+              value={customInput}
+              onChange={(e) => {
+                setCustomInput(e.target.value);
+                setInputError('');
+              }}
+              className="flex-1 min-h-[44px] px-3 py-2 text-sm rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] font-mono focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+              dir="ltr"
+            />
+            <button
+              type="button"
+              onClick={handleSaveTarget}
+              className="min-h-[44px] px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-xs"
+            >
+              <Check className="w-4 h-4" />
+              <span>{t('save')}</span>
+            </button>
+          </div>
+          {inputError && (
+            <p className="text-xs text-[var(--danger-soft-text)] font-medium">{inputError}</p>
+          )}
+        </div>
+      </ModalShell>
     </div>
   );
 };

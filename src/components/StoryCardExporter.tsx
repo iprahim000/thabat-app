@@ -14,6 +14,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { ModalShell } from './ui/ModalShell';
 
 export type StoryType = 'ayah' | 'streak' | 'khatmah' | 'dhikr';
 export type StoryTheme = 'emerald' | 'night' | 'ivory' | 'gold';
@@ -382,7 +383,7 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
 
         const file = new File([blob], `thabat-story-${Date.now()}.png`, { type: 'image/png' });
 
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({
             files: [file],
             title: isAr ? 'بطاقة استقامة من تطبيق ثبات' : 'Thabat Story Card',
@@ -409,14 +410,19 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
       canvas.toBlob(async (blob) => {
         if (!blob) return;
         try {
-          // Clipboard Item PNG copy where supported
-          const item = new ClipboardItem({ 'image/png': blob });
-          await navigator.clipboard.write([item]);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 2500);
+          if (typeof navigator !== 'undefined' && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+            const item = new ClipboardItem({ 'image/png': blob });
+            await navigator.clipboard.write([item]);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2500);
+            return;
+          }
+          throw new Error('Image copy unsupported');
         } catch {
           // If direct image copy fails, copy text
-          await navigator.clipboard.writeText(`${initialPayload.textAr}\n\n${initialPayload.referenceAr}\n\nتطبيق ثبات`);
+          if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(`${initialPayload.textAr}\n\n${initialPayload.referenceAr}\n\nتطبيق ثبات`);
+          }
           setCopied(true);
           setTimeout(() => setCopied(false), 2500);
         }
@@ -427,55 +433,47 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+    <ModalShell
+      open={isOpen}
+      onClose={onClose}
+      variant="sheet"
+      maxWidthClass="max-w-4xl"
       dir={isRTL ? 'rtl' : 'ltr'}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="bg-[#FAF6EE] dark:bg-[#0B1528] border border-[#D8BD7B]/40 dark:border-[#1E2D4A] rounded-3xl max-w-4xl w-full max-h-[96vh] flex flex-col shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-[#E8DECF] dark:border-[#1E2D4A] flex items-center justify-between bg-[#F4EBDD]/60 dark:bg-[#111C33]/60">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#123F35] text-[#D8BD7B] flex items-center justify-center shadow-xs">
-              <Camera className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal">
-                {isAr ? 'مُنشئ بطاقات القصة (Story Mode)' : 'Social Story Card Generator'}
-              </h2>
-              <p className="text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal">
-                {isAr
-                  ? 'تصميم عالي الدقة (9:16) مخصص لحالات واتساب وستوري إنستغرام'
-                  : 'High-res 9:16 cards ready for WhatsApp Status & Instagram Stories'}
-              </p>
-            </div>
+      title={
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] border border-[var(--border)] flex items-center justify-center shadow-xs shrink-0">
+            <Camera className="w-5 h-5" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl text-[#5A6D65] dark:text-slate-400 hover:bg-[#EADBCC] dark:hover:bg-[#1E2D4A] cursor-pointer transition-colors"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-[var(--text)] font-tajawal">
+              {isAr ? 'مُنشئ بطاقات القصة (Story Mode)' : 'Social Story Card Generator'}
+            </h2>
+            <p className="text-xs text-[var(--text-muted)] font-tajawal">
+              {isAr
+                ? 'تصميم عالي الدقة (9:16) مخصص لحالات واتساب وستوري إنستغرام'
+                : 'High-res 9:16 cards ready for WhatsApp Status & Instagram Stories'}
+            </p>
+          </div>
         </div>
+      }
+      bodyClassName="p-4 sm:p-6"
+    >
 
         {/* Modal Body: Left Canvas Preview, Right Controls */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <div className="flex-1 overflow-y-auto p-1 sm:p-2 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           {/* Canvas Preview Container (9:16 Aspect Ratio) */}
           <div className="md:col-span-5 flex flex-col items-center justify-center">
-            <div className="relative rounded-2xl overflow-hidden shadow-2xl border-2 border-[#D8BD7B]/40 max-w-[270px] w-full aspect-[9/16] bg-black">
+            <div className="relative rounded-2xl overflow-hidden shadow-md border-2 border-[var(--border-strong)] max-w-[270px] w-full aspect-[9/16] bg-black">
               {/* Actual HTML5 Canvas */}
               <canvas
                 ref={canvasRef}
                 className="w-full h-full object-contain block"
               />
-              <div className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-black/60 text-[#D8BD7B] text-[10px] font-mono backdrop-blur-xs">
+              <div className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-[#F5C542] text-[10px] font-mono">
                 1080 × 1920
               </div>
             </div>
-            <p className="text-[11px] text-[#7A8C84] dark:text-slate-400 mt-2 font-medium">
+            <p className="text-[11px] text-[var(--text-muted)] mt-2 font-medium">
               {isAr ? 'دقة فائقة الوضوح (Full HD Story)' : 'Crisp 9:16 Story Resolution'}
             </p>
           </div>
@@ -484,7 +482,7 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
           <div className="md:col-span-7 space-y-5">
             {/* Theme Selector */}
             <div>
-              <label className="block text-xs font-bold text-[#123F35] dark:text-slate-200 mb-2 font-tajawal">
+              <label className="block text-xs font-bold text-[var(--text)] mb-2 font-tajawal">
                 {isAr ? 'اختر النمط والسمة (Theme):' : 'Select Theme:'}
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -493,8 +491,8 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
                   onClick={() => setSelectedTheme('emerald')}
                   className={`p-3 rounded-2xl border text-center transition-all cursor-pointer ${
                     selectedTheme === 'emerald'
-                      ? 'border-[#123F35] bg-[#123F35] text-white shadow-md'
-                      : 'border-[#E8DECF] dark:border-slate-700 bg-white dark:bg-[#15223E] text-stone-700 dark:text-slate-300'
+                      ? 'border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   <div className="w-5 h-5 rounded-full bg-[#123F35] border border-[#D8BD7B] mx-auto mb-1.5" />
@@ -506,8 +504,8 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
                   onClick={() => setSelectedTheme('night')}
                   className={`p-3 rounded-2xl border text-center transition-all cursor-pointer ${
                     selectedTheme === 'night'
-                      ? 'border-indigo-500 bg-[#0B1325] text-white shadow-md'
-                      : 'border-[#E8DECF] dark:border-slate-700 bg-white dark:bg-[#15223E] text-stone-700 dark:text-slate-300'
+                      ? 'border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   <div className="w-5 h-5 rounded-full bg-[#0B1325] border border-slate-400 mx-auto mb-1.5" />
@@ -519,8 +517,8 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
                   onClick={() => setSelectedTheme('ivory')}
                   className={`p-3 rounded-2xl border text-center transition-all cursor-pointer ${
                     selectedTheme === 'ivory'
-                      ? 'border-[#8A6F33] bg-[#FAF6EE] text-[#123F35] shadow-md ring-2 ring-[#8A6F33]'
-                      : 'border-[#E8DECF] dark:border-slate-700 bg-white dark:bg-[#15223E] text-stone-700 dark:text-slate-300'
+                      ? 'border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   <div className="w-5 h-5 rounded-full bg-[#FAF6EE] border border-stone-400 mx-auto mb-1.5" />
@@ -532,8 +530,8 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
                   onClick={() => setSelectedTheme('gold')}
                   className={`p-3 rounded-2xl border text-center transition-all cursor-pointer ${
                     selectedTheme === 'gold'
-                      ? 'border-[#E5C07B] bg-[#261806] text-[#E5C07B] shadow-md'
-                      : 'border-[#E8DECF] dark:border-slate-700 bg-white dark:bg-[#15223E] text-stone-700 dark:text-slate-300'
+                      ? 'border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm ring-1 ring-[var(--border-strong)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   <div className="w-5 h-5 rounded-full bg-[#261806] border border-[#E5C07B] mx-auto mb-1.5" />
@@ -543,38 +541,38 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
             </div>
 
             {/* Customization Switches */}
-            <div className="bg-[#F4EBDD]/60 dark:bg-[#132038] rounded-2xl p-4 border border-[#E8DECF] dark:border-[#1E2D4A] space-y-3">
+            <div className="bg-[var(--surface-2)] rounded-2xl p-4 border border-[var(--border)] space-y-3">
               <label className="flex items-center justify-between cursor-pointer">
-                <span className="text-xs sm:text-sm font-semibold text-[#123F35] dark:text-slate-200">
+                <span className="text-xs sm:text-sm font-semibold text-[var(--text)]">
                   {isAr ? 'إدراج الترجمة الإنجليزية' : 'Include English Translation'}
                 </span>
                 <input
                   type="checkbox"
                   checked={includeBilingual}
                   onChange={(e) => setIncludeBilingual(e.target.checked)}
-                  className="w-4 h-4 rounded text-[#123F35] focus:ring-[#123F35] cursor-pointer"
+                  className="w-4 h-4 rounded accent-[var(--primary)] cursor-pointer"
                 />
               </label>
 
               <label className="flex items-center justify-between cursor-pointer">
-                <span className="text-xs sm:text-sm font-semibold text-[#123F35] dark:text-slate-200">
+                <span className="text-xs sm:text-sm font-semibold text-[var(--text)]">
                   {isAr ? 'الإطار والزخارف الهندسية الإسلامية' : 'Islamic Geometric Frame & Borders'}
                 </span>
                 <input
                   type="checkbox"
                   checked={includeBorder}
                   onChange={(e) => setIncludeBorder(e.target.checked)}
-                  className="w-4 h-4 rounded text-[#123F35] focus:ring-[#123F35] cursor-pointer"
+                  className="w-4 h-4 rounded accent-[var(--primary)] cursor-pointer"
                 />
               </label>
             </div>
 
             {/* Card Content Snippet */}
-            <div className="p-3 rounded-xl bg-white dark:bg-[#15223E] border border-[#E8DECF] dark:border-[#1E2D4A] text-xs">
-              <p className="font-amiri text-sm sm:text-base text-stone-800 dark:text-slate-100 line-clamp-2">
+            <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs">
+              <p className="font-amiri text-sm sm:text-base text-[var(--text)] line-clamp-2">
                 «{initialPayload.textAr}»
               </p>
-              <p className="text-[11px] text-[#7A8C84] dark:text-slate-400 mt-1 font-semibold">
+              <p className="text-[11px] text-[var(--text-muted)] mt-1 font-semibold">
                 📖 {initialPayload.referenceAr}
               </p>
             </div>
@@ -585,9 +583,9 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
                 type="button"
                 onClick={handleShare}
                 disabled={isExporting}
-                className="w-full py-3.5 px-5 rounded-2xl bg-[#123F35] hover:bg-[#195447] text-white text-sm font-bold flex items-center justify-center gap-2.5 shadow-md active:scale-[0.99] cursor-pointer transition-all"
+                className="w-full py-3.5 px-5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-sm font-bold flex items-center justify-center gap-2.5 shadow-md active:scale-[0.99] cursor-pointer transition-all"
               >
-                <Share2 className="w-5 h-5 text-[#D8BD7B]" />
+                <Share2 className="w-5 h-5" />
                 <span>{isAr ? 'مشاركة مباشرة إلى القصة / الواتساب' : 'Share Directly to Story / Social'}</span>
               </button>
 
@@ -596,25 +594,25 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
                   type="button"
                   onClick={handleDownload}
                   disabled={isExporting}
-                  className="py-2.5 px-4 rounded-xl bg-white dark:bg-[#1E2D4A] hover:bg-stone-50 dark:hover:bg-[#25375A] border border-[#D8BD7B]/60 text-[#123F35] dark:text-slate-200 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="py-2.5 px-4 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
-                  <Download className="w-4 h-4 text-[#D8BD7B]" />
+                  <Download className="w-4 h-4 text-[var(--accent-fg)]" />
                   <span>{isAr ? 'تحميل صورة PNG' : 'Download PNG'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="py-2.5 px-4 rounded-xl bg-white dark:bg-[#1E2D4A] hover:bg-stone-50 dark:hover:bg-[#25375A] border border-[#D8BD7B]/60 text-[#123F35] dark:text-slate-200 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="py-2.5 px-4 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   {copied ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-600" />
+                      <Check className="w-4 h-4 text-[var(--success)]" />
                       <span>{isAr ? 'تم النسخ!' : 'Copied!'}</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="w-4 h-4 text-[#D8BD7B]" />
+                      <Copy className="w-4 h-4 text-[var(--accent-fg)]" />
                       <span>{isAr ? 'نسخ الحافظة' : 'Copy'}</span>
                     </>
                   )}
@@ -623,7 +621,6 @@ export const StoryCardExporter: React.FC<StoryCardExporterProps> = ({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 };

@@ -126,8 +126,8 @@ class VerseAudioService {
         window.dispatchEvent(
           new CustomEvent('thabat_offline_audio_notice', {
             detail: {
-              messageAr: 'التلاوة الصوتية تحتاج لاتصال بالإنترنت، بينما النص القرآني والتفاسير والأذكار متاحة بالكامل دون إنترنت.',
-              messageEn: 'Audio recitation requires an internet connection. Quran text, tafsir, and adhkar work completely offline.',
+              messageAr: 'هذه الميزة تحتاج إنترنت',
+              messageEn: 'This feature requires an internet connection',
             },
           })
         );
@@ -175,8 +175,8 @@ class VerseAudioService {
         window.dispatchEvent(
           new CustomEvent('thabat_offline_audio_notice', {
             detail: {
-              messageAr: 'التلاوة الصوتية تحتاج لاتصال بالإنترنت، بينما النص القرآني والتفاسير والأذكار متاحة بالكامل دون إنترنت.',
-              messageEn: 'Audio recitation requires an internet connection. Quran text, tafsir, and adhkar work completely offline.',
+              messageAr: 'هذه الميزة تحتاج إنترنت',
+              messageEn: 'This feature requires an internet connection',
             },
           })
         );

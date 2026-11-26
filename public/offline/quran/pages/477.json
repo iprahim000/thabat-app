@@ -1,0 +1,59 @@
+{
+  "verses": [
+    {
+      "id": 4219,
+      "verse_key": "41:1",
+      "text_uthmani_tajweed": "ح<tajweed class=madda_necessary>مٓ</tajweed> <span class=end>١</span>"
+    },
+    {
+      "id": 4220,
+      "verse_key": "41:2",
+      "text_uthmani_tajweed": "تَ<tajweed class=ikhafa>نز</tajweed>ِي<tajweed class=idgham_ghunnah>لٌ م</tajweed>ِّنَ <tajweed class=ham_wasl>ٱ</tajweed><tajweed class=laam_shamsiyah>ل</tajweed>رَّحْمَ<tajweed class=madda_normal>ـٰ</tajweed>نِ <tajweed class=ham_wasl>ٱ</tajweed><tajweed class=laam_shamsiyah>ل</tajweed>رَّح<tajweed class=madda_permissible>ِي</tajweed>مِ <span class=end>٢</span>"
+    },
+    {
+      "id": 4221,
+      "verse_key": "41:3",
+      "text_uthmani_tajweed": "كِتَ<tajweed class=madda_normal>ـٰ</tajweed><tajweed class=ikhafa>بٌ ف</tajweed>ُصِّلَتْ ءَايَ<tajweed class=madda_normal>ـٰ</tajweed>تُهُ<tajweed class=madda_normal>ۥ</tajweed> قُرْءَانًا عَرَبِي<tajweed class=idgham_wo_ghunnah>ًّا ل</tajweed>ِّقَوْ<tajweed class=idgham_ghunnah>مٍ ي</tajweed>َعْلَم<tajweed class=madda_permissible>ُو</tajweed>نَ <span class=end>٣</span>"
+    },
+    {
+      "id": 4222,
+      "verse_key": "41:4",
+      "text_uthmani_tajweed": "بَشِي<tajweed class=idgham_ghunnah>رًا و</tajweed>َنَذِي<tajweed class=ikhafa>رًا ف</tajweed>َأَعْرَضَ أَكْثَرُهُمْ فَهُمْ لَا يَسْمَع<tajweed class=madda_permissible>ُو</tajweed>نَ <span class=end>٤</span>"
+    },
+    {
+      "id": 4223,
+      "verse_key": "41:5",
+      "text_uthmani_tajweed": "وَقَالُو<tajweed class=slnt>اْ</tajweed> قُلُوبُنَا ف<tajweed class=madda_obligatory>ِىٓ</tajweed> أَكِ<tajweed class=ghunnah>نّ</tajweed>َ<tajweed class=idgham_ghunnah>ةٍ م</tajweed>ِّ<tajweed class=ghunnah>مّ</tajweed>َا تَ<tajweed class=qalaqah>دْ</tajweed>عُون<tajweed class=madda_obligatory>َآ</tajweed> إِلَيْهِ وَف<tajweed class=madda_obligatory>ِىٓ</tajweed> ءَاذَانِنَا وَ<tajweed class=qalaqah>قْ</tajweed><tajweed class=idgham_ghunnah>رٌ و</tajweed>َم<tajweed class=iqlab>ِنۢ ب</tajweed>َيْنِنَا وَبَيْنِكَ حِجَا<tajweed class=ikhafa>بٌ ف</tajweed>َ<tajweed class=ham_wasl>ٱ</tajweed>عْمَلْ إِ<tajweed class=ghunnah>نّ</tajweed>َنَا عَ<tajweed class=madda_normal>ـٰ</tajweed>مِل<tajweed class=madda_permissible>ُو</tajweed>نَ <span class=end>٥</span>"
+    },
+    {
+      "id": 4224,
+      "verse_key": "41:6",
+      "text_uthmani_tajweed": "قُلْ إِ<tajweed class=ghunnah>نّ</tajweed>َم<tajweed class=madda_obligatory>َآ</tajweed> أَنَا۟ بَشَ<tajweed class=idgham_ghunnah>رٌ م</tajweed>ِّثْلُكُمْ يُوحَ<tajweed class=madda_obligatory>ىٰٓ</tajweed> إِلَىَّ أَ<tajweed class=ghunnah>نّ</tajweed>َم<tajweed class=madda_obligatory>َآ</tajweed> إِلَ<tajweed class=madda_normal>ـٰ</tajweed>هُكُمْ إِلَ<tajweed class=madda_normal>ـٰ</tajweed><tajweed class=idgham_ghunnah>هٌ و</tajweed><tajweed class=madda_normal>َٲ</tajweed>حِ<tajweed class=ikhafa>دٌ ف</tajweed>َ<tajweed class=ham_wasl>ٱ</tajweed>سْتَقِيم<tajweed class=madda_obligatory>ُوٓ</tajweed><tajweed class=slnt>اْ</tajweed> إِلَيْهِ وَ<tajweed class=ham_wasl>ٱ</tajweed>سْتَغْفِرُوهُ‌ۗ وَوَيْ<tajweed class=idgham_wo_ghunnah>لٌ ل</tajweed>ِّلْمُشْرِك<tajweed class=madda_permissible>ِي</tajweed>نَ <span class=end>٦</span>"
+    },
+    {
+      "id": 4225,
+      "verse_key": "41:7",
+      "text_uthmani_tajweed": "ٱلَّذِينَ لَا يُؤْتُونَ <tajweed class=ham_wasl>ٱ</tajweed><tajweed class=laam_shamsiyah>ل</tajweed>زَّكَ<tajweed class=slnt>و</tajweed><tajweed class=madda_normal>ٲ</tajweed>ةَ وَه<tajweed class=ikhafa_shafawi>ُم ب</tajweed>ِ<tajweed class=ham_wasl>ٱ</tajweed>لْأَخِرَةِ هُمْ كَ<tajweed class=madda_normal>ـٰ</tajweed>فِر<tajweed class=madda_permissible>ُو</tajweed>نَ <span class=end>٧</span>"
+    },
+    {
+      "id": 4226,
+      "verse_key": "41:8",
+      "text_uthmani_tajweed": "إِ<tajweed class=ghunnah>نّ</tajweed>َ <tajweed class=ham_wasl>ٱ</tajweed>لَّذِينَ ءَامَنُو<tajweed class=slnt>اْ</tajweed> وَعَمِلُو<tajweed class=slnt>اْ</tajweed> <tajweed class=ham_wasl>ٱ</tajweed><tajweed class=laam_shamsiyah>ل</tajweed>صَّ<tajweed class=madda_normal>ـٰ</tajweed>لِحَ<tajweed class=madda_normal>ـٰ</tajweed>تِ لَهُمْ أَ<tajweed class=qalaqah>جْ</tajweed>رٌ غَيْرُ مَمْن<tajweed class=madda_permissible>ُو</tajweed>نٍ <span class=end>٨</span>"
+    },
+    {
+      "id": 4227,
+      "verse_key": "41:9",
+      "text_uthmani_tajweed": "۞ قُلْ أَئِ<tajweed class=ghunnah>نّ</tajweed>َكُمْ لَتَكْفُرُونَ بِ<tajweed class=ham_wasl>ٱ</tajweed>لَّذِى خَلَقَ <tajweed class=ham_wasl>ٱ</tajweed>لْأَرْضَ فِى يَوْمَيْنِ وَتَ<tajweed class=qalaqah>جْ</tajweed>عَلُونَ لَهُ<tajweed class=madda_obligatory>ۥٓ</tajweed> أَ<tajweed class=ikhafa>ند</tajweed>َا<tajweed class=ikhafa>دًا‌ۚ ذ</tajweed><tajweed class=madda_normal>َٲ</tajweed>لِكَ رَبُّ <tajweed class=ham_wasl>ٱ</tajweed>لْعَ<tajweed class=madda_normal>ـٰ</tajweed>لَم<tajweed class=madda_permissible>ِي</tajweed>نَ <span class=end>٩</span>"
+    },
+    {
+      "id": 4228,
+      "verse_key": "41:10",
+      "text_uthmani_tajweed": "وَجَعَلَ فِيهَا رَو<tajweed class=madda_normal>َٲ</tajweed>سِىَ مِ<tajweed class=ikhafa>ن ف</tajweed>َوْقِهَا وَبَ<tajweed class=madda_normal>ـٰ</tajweed>رَكَ فِيهَا وَقَدَّرَ فِيه<tajweed class=madda_obligatory>َآ</tajweed> أَ<tajweed class=qalaqah>قْ</tajweed>و<tajweed class=madda_normal>َٲ</tajweed>تَهَا ف<tajweed class=madda_obligatory>ِىٓ</tajweed> أَرْبَعَةِ أَيَّا<tajweed class=ikhafa>مٍ س</tajweed>َو<tajweed class=madda_obligatory>َا</tajweed>ٓ<tajweed class=idgham_wo_ghunnah>ءً ل</tajweed>ِّلسّ<tajweed class=madda_obligatory>َا</tajweed>ٓئِل<tajweed class=madda_permissible>ِي</tajweed>نَ <span class=end>١٠</span>"
+    },
+    {
+      "id": 4229,
+      "verse_key": "41:11",
+      "text_uthmani_tajweed": "ثُ<tajweed class=ghunnah>مّ</tajweed>َ <tajweed class=ham_wasl>ٱ</tajweed>سْتَوَ<tajweed class=madda_obligatory>ىٰٓ</tajweed> إِلَى <tajweed class=ham_wasl>ٱ</tajweed><tajweed class=laam_shamsiyah>ل</tajweed>سَّم<tajweed class=madda_obligatory>َا</tajweed>ٓءِ وَهِىَ دُخَا<tajweed class=ikhafa>نٌ ف</tajweed>َقَالَ لَهَا وَلِلْأَرْضِ <tajweed class=ham_wasl>ٱ</tajweed>ئْتِيَا طَوْعًا أَوْ كَرْ<tajweed class=ikhafa>هًا ق</tajweed>َالَت<tajweed class=madda_obligatory>َآ</tajweed> أَتَيْنَا ط<tajweed class=madda_obligatory>َا</tajweed>ٓئِع<tajweed class=madda_permissible>ِي</tajweed>نَ <span class=end>١١</span>"
+    }
+  ]
+}

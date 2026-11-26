@@ -15,6 +15,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { ModalShell } from './ui/ModalShell';
 
 export interface IslamicQuote {
   id: string;
@@ -203,7 +204,7 @@ export const IslamicQuotesModal: React.FC<IslamicQuotesModalProps> = ({
       ? `«${quote.textAr}»\n\n📌 ${quote.sourceAr}\n\n— عبر تطبيق ثبات 🌿`
       : `"${quote.textEn}"\n\n— ${quote.sourceEn}\n(Shared from Thabat App 🌿)`;
 
-    if (navigator.clipboard) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(textToCopy).then(() => {
         setCopiedId(quote.id);
         showNotification(isAr ? 'تم نسخ المقتطف بنجاح 📋' : 'Quote copied to clipboard 📋', 'success');
@@ -220,7 +221,7 @@ export const IslamicQuotesModal: React.FC<IslamicQuotesModalProps> = ({
       ? `«${quote.textAr}»\n\n📌 ${quote.sourceAr}\n\n— عبر تطبيق ثبات 🌿\nhttps://thabat.app`
       : `"${quote.textEn}"\n\n— ${quote.sourceEn}\n(Shared from Thabat App 🌿)`;
 
-    if (navigator.share) {
+    if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
           title: isAr ? 'حالات واقتباسات دينية' : 'Islamic Quote',
@@ -246,50 +247,55 @@ export const IslamicQuotesModal: React.FC<IslamicQuotesModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div
-        className="w-full max-w-2xl bg-[#FAF6EE] dark:bg-[#0D1A14] rounded-3xl shadow-2xl border border-[#D8BD7B]/30 flex flex-col max-h-[90vh] overflow-hidden font-tajawal text-[#152A23] dark:text-[#FAF4EB]"
-        dir={isRTL ? 'rtl' : 'ltr'}
-      >
-        {/* Modal Header */}
-        <div className="p-4 sm:p-5 border-b border-[#E8DECF] dark:border-[#1E2D4A] flex items-center justify-between bg-[#F4EBDD]/60 dark:bg-[#12231A]/60">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#123F35] dark:bg-emerald-600 text-[#D8BD7B] dark:text-emerald-100 flex items-center justify-center shadow-xs">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base sm:text-lg font-bold text-[#123F35] dark:text-[#FAF4EB]">
-                {lang === 'ar' ? 'حالات دينية ومقتطفات' : 'Islamic Quotes & Statuses'}
-              </h3>
-              <p className="text-xs text-[#5A6D65] dark:text-[#94A3B8]">
-                {lang === 'ar'
-                  ? 'مقتطفات قرآنية وأدعية مباركة جاهزة للنسخ والمشاركة كحالات واتساب'
-                  : 'Categorized Islamic quotes, prayers & daily reminders for sharing'}
-              </p>
-            </div>
+    <ModalShell
+      open={isOpen}
+      onClose={onClose}
+      variant="sheet"
+      maxWidthClass="max-w-2xl"
+      dir={isRTL ? 'rtl' : 'ltr'}
+      title={
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] border border-[var(--border)] flex items-center justify-center shadow-xs shrink-0">
+            <Sparkles className="w-4 h-4" />
           </div>
-
+          <div>
+            <h3 className="text-base font-bold text-[var(--text)]">
+              {lang === 'ar' ? 'حالات دينية ومقتطفات' : 'Islamic Quotes & Statuses'}
+            </h3>
+            <p className="text-xs text-[var(--text-muted)] line-clamp-1">
+              {lang === 'ar'
+                ? 'مقتطفات قرآنية وأدعية مباركة جاهزة للنسخ والمشاركة'
+                : 'Categorized Islamic quotes, prayers & daily reminders for sharing'}
+            </p>
+          </div>
+        </div>
+      }
+      bodyClassName="p-4 sm:p-5 space-y-3"
+      footer={
+        <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+          <span>{lang === 'ar' ? '«الدال على الخير كفاعله»' : 'Whoever guides to good gets its reward'}</span>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-[#5A6D65] hover:text-[#123F35] dark:text-[#94A3B8] dark:hover:text-[#FAF4EB] hover:bg-[#EADBCC] dark:hover:bg-[#15223E] transition-colors cursor-pointer"
-            aria-label="إغلاق"
+            className="px-4 py-1.5 rounded-xl bg-[var(--surface-2)] font-bold text-xs text-[var(--text)] border border-[var(--border)] hover:border-[var(--border-strong)] cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            {lang === 'ar' ? 'إغلاق' : 'Close'}
           </button>
         </div>
+      }
+    >
 
         {/* Search Bar & Category Filters */}
-        <div className="p-4 border-b border-[#E8DECF] dark:border-[#1E2D4A] space-y-3 bg-[#FAF6EE] dark:bg-[#0D1A14]">
+        <div className="p-4 border border-[var(--border)] rounded-2xl space-y-3 bg-[var(--surface-2)]">
           {/* Search Box */}
           <div className="relative">
-            <Search className="w-4 h-4 text-[#5A6D65] dark:text-[#94A3B8] absolute top-3.5 start-3.5" />
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-3.5 start-3.5" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={lang === 'ar' ? 'ابحث في الآيات والأدعية والمواعظ...' : 'Search quotes, verses and prayers...'}
-              className="w-full ps-10 pe-4 py-2.5 rounded-xl bg-white dark:bg-[#15223E] border border-[#E8DECF] dark:border-[#1E2D4A] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#D8BD7B] placeholder:text-slate-400"
+              className="w-full ps-10 pe-4 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs sm:text-sm text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] placeholder:text-[var(--text-muted)]"
             />
           </div>
 
@@ -302,10 +308,10 @@ export const IslamicQuotesModal: React.FC<IslamicQuotesModalProps> = ({
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                     active
-                      ? 'bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] shadow-xs'
-                      : 'bg-white/80 dark:bg-[#15223E] text-[#5A6D65] dark:text-[#94A3B8] border border-[#E8DECF] dark:border-[#1E2D4A] hover:bg-[#EADBCC]'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                      : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
                   }`}
                 >
                   {lang === 'ar' ? cat.labelAr : cat.labelEn}
@@ -316,14 +322,14 @@ export const IslamicQuotesModal: React.FC<IslamicQuotesModalProps> = ({
         </div>
 
         {/* Quotes List */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-3 flex-1">
+        <div className="overflow-y-auto space-y-3 flex-1">
           {filteredQuotes.length === 0 ? (
             <div className="text-center py-10 space-y-2">
-              <Sparkles className="w-8 h-8 text-[#D8BD7B] mx-auto opacity-70" />
-              <p className="text-sm font-bold text-[#123F35] dark:text-[#FAF4EB]">
+              <Sparkles className="w-8 h-8 text-[var(--accent-fg)] mx-auto opacity-70" />
+              <p className="text-sm font-bold text-[var(--text)]">
                 {lang === 'ar' ? 'لا توجد مقتطفات مطابقة للبحث' : 'No quotes match your search'}
               </p>
-              <p className="text-xs text-[#5A6D65] dark:text-[#94A3B8]">
+              <p className="text-xs text-[var(--text-muted)]">
                 {lang === 'ar' ? 'جرّب البحث بكلمة أخرى أو اختر تصنيفاً مختلفاً' : 'Try another search term or category'}
               </p>
             </div>
@@ -333,30 +339,30 @@ export const IslamicQuotesModal: React.FC<IslamicQuotesModalProps> = ({
               return (
                 <div
                   key={quote.id}
-                  className="spiritual-card rounded-2xl p-4 sm:p-5 shadow-xs border border-[#E8DECF] dark:border-[#1E2D4A] hover:border-[#D8BD7B]/50 transition-all space-y-3 bg-white/70 dark:bg-[#12231A]/40"
+                  className="rounded-2xl p-4 sm:p-5 shadow-xs border border-[var(--border)] hover:border-[var(--border-strong)] transition-all space-y-3 bg-[var(--surface)]"
                 >
                   {/* Quote Text */}
                   <div className="space-y-1.5">
-                    <p className="text-base sm:text-lg font-amiri font-bold leading-relaxed text-[#123F35] dark:text-[#FAF4EB]">
+                    <p className="text-base sm:text-lg font-amiri font-bold leading-relaxed text-[var(--text)]">
                       «{lang === 'ar' ? quote.textAr : quote.textEn}»
                     </p>
-                    <div className="flex items-center justify-between text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal pt-1">
-                      <span className="font-semibold text-[#8B6B23] dark:text-[#D8BD7B]">
+                    <div className="flex items-center justify-between text-xs text-[var(--text-muted)] font-tajawal pt-1">
+                      <span className="font-semibold text-[var(--accent-fg)]">
                         {lang === 'ar' ? quote.sourceAr : quote.sourceEn}
                       </span>
                     </div>
                   </div>
 
                   {/* Actions: One-click Copy & WhatsApp Direct Share */}
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E8DECF]/60 dark:border-[#1E2D4A]/60">
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
                     {/* Copy Button */}
                     <button
                       type="button"
                       onClick={() => handleCopy(quote)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer min-h-[36px] ${
                         isCopied
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-[#F4EBDD] dark:bg-[#15223E] hover:bg-[#EADBCC] text-[#123F35] dark:text-[#FAF4EB] border border-[#D8BD7B]/30'
+                          ? 'bg-[var(--success-soft)] text-[var(--success-soft-text)] border border-[var(--success)]'
+                          : 'bg-[var(--surface-2)] hover:border-[var(--border-strong)] text-[var(--text)] border border-[var(--border)]'
                       }`}
                       title={lang === 'ar' ? 'نسخ المقتطف' : 'Copy quote'}
                     >
@@ -378,7 +384,7 @@ export const IslamicQuotesModal: React.FC<IslamicQuotesModalProps> = ({
                       href={getWhatsAppShareUrl(quote)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#128C7E] dark:text-[#25D366] border border-[#25D366]/30 transition-all cursor-pointer min-h-[36px]"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--success-soft)] text-[var(--success-soft-text)] border border-[var(--success)]/30 transition-all cursor-pointer min-h-[36px]"
                       title={lang === 'ar' ? 'مشاركة كحالة واتساب' : 'Share to WhatsApp'}
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
@@ -389,7 +395,7 @@ export const IslamicQuotesModal: React.FC<IslamicQuotesModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleShare(quote)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#123F35] hover:bg-[#195447] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-[#FAF4EB] transition-all cursor-pointer min-h-[36px] shadow-xs active:scale-95"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all cursor-pointer min-h-[36px] shadow-xs active:scale-95"
                       title={lang === 'ar' ? 'مشاركة الحالة' : 'Share'}
                     >
                       <Share2 className="w-3.5 h-3.5" />
@@ -402,18 +408,6 @@ export const IslamicQuotesModal: React.FC<IslamicQuotesModalProps> = ({
           )}
         </div>
 
-        {/* Modal Footer */}
-        <div className="p-3 sm:p-4 border-t border-[#E8DECF] dark:border-[#1E2D4A] bg-[#F4EBDD]/60 dark:bg-[#12231A]/60 flex items-center justify-between text-xs text-[#5A6D65] dark:text-[#94A3B8]">
-          <span>{lang === 'ar' ? '«الدال على الخير كفاعله»' : 'Whoever guides to good gets its reward'}</span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-white dark:bg-[#15223E] font-bold text-xs border border-[#E8DECF] dark:border-[#1E2D4A] hover:bg-[#EADBCC] cursor-pointer"
-          >
-            {lang === 'ar' ? 'إغلاق' : 'Close'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 };

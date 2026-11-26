@@ -524,7 +524,7 @@ export const ENCYCLOPEDIA_ITEMS: EncItem[] = [
     "repeat": 1
   },
   {
-    "id": "hisn-prayer-دعاء الر-1",
+    "id": "hisn-prayer-دعاء الرفع-1",
     "sectionId": "prayer_adhan",
     "titleAr": "دعاء الرفع من الركوع (1)",
     "titleEn": "Rising from Ruku (1)",
@@ -533,7 +533,7 @@ export const ENCYCLOPEDIA_ITEMS: EncItem[] = [
     "repeat": 1
   },
   {
-    "id": "hisn-prayer-دعاء الر-2",
+    "id": "hisn-prayer-دعاء الرفع-2",
     "sectionId": "prayer_adhan",
     "titleAr": "دعاء الرفع من الركوع (2)",
     "titleEn": "Rising from Ruku (2)",
@@ -542,7 +542,7 @@ export const ENCYCLOPEDIA_ITEMS: EncItem[] = [
     "repeat": 1
   },
   {
-    "id": "hisn-prayer-دعاء الر-3",
+    "id": "hisn-prayer-دعاء الرفع-3",
     "sectionId": "prayer_adhan",
     "titleAr": "دعاء الرفع من الركوع (3)",
     "titleEn": "Rising from Ruku (3)",
@@ -749,7 +749,7 @@ export const ENCYCLOPEDIA_ITEMS: EncItem[] = [
     "repeat": 1
   },
   {
-    "id": "hisn-mh-الذكر عن-1",
+    "id": "hisn-mh-الدخول-1",
     "sectionId": "home_mosque",
     "titleAr": "الذكر عند الدخول إلى المنزل",
     "titleEn": "Entering Home",
@@ -1154,7 +1154,7 @@ export const ENCYCLOPEDIA_ITEMS: EncItem[] = [
     "repeat": 1
   },
   {
-    "id": "hisn-food-الدعاء ع-1",
+    "id": "hisn-food-إفطار-1",
     "sectionId": "food_drink",
     "titleAr": "دعاء إفطار الصائم (1)",
     "titleEn": "Breaking the Fast (1)",
@@ -1163,7 +1163,7 @@ export const ENCYCLOPEDIA_ITEMS: EncItem[] = [
     "repeat": 1
   },
   {
-    "id": "hisn-food-الدعاء ع-2",
+    "id": "hisn-food-إفطار-2",
     "sectionId": "food_drink",
     "titleAr": "دعاء إفطار الصائم (2)",
     "titleEn": "Breaking the Fast (2)",
@@ -1235,7 +1235,7 @@ export const ENCYCLOPEDIA_ITEMS: EncItem[] = [
     "repeat": 1
   },
   {
-    "id": "hisn-nat-دعاء الر-1",
+    "id": "hisn-nat-الرعد-1",
     "sectionId": "nature_occasions",
     "titleAr": "دعاء سماع الرعد",
     "titleEn": "Upon Hearing Thunder",

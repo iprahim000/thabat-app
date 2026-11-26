@@ -1,20 +1,54 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { AppProvider, useApp } from './context/AppContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { SplashScreen } from './components/SplashScreen';
 import { TopBar } from './components/TopBar';
 import { BottomTabBar } from './components/BottomTabBar';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { TodayScreen } from './screens/TodayScreen';
-import { ProgressScreen } from './screens/ProgressScreen';
-import { ChallengesScreen } from './screens/ChallengesScreen';
 import { DhikrScreen } from './screens/DhikrScreen';
 import { QuranScreen } from './screens/QuranScreen';
-import { MyAccountScreen } from './screens/MyAccountScreen';
-import { OnboardingScreen } from './screens/OnboardingScreen';
-import { AssistantScreen } from './screens/AssistantScreen';
 import { ThabatiScreen } from './screens/ThabatiScreen';
+import { OnboardingScreen } from './screens/OnboardingScreen';
 import { OfflineIndicator } from './components/OfflineIndicator';
+
+// Code-split non-critical screens with automatic retry for resilient dynamic importing
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>,
+  retries = 5,
+  interval = 500
+): React.LazyExoticComponent<T> {
+  return lazy(() => {
+    let attempt = 0;
+    const execute = (): Promise<{ default: T }> => {
+      return factory().catch((error) => {
+        attempt++;
+        if (attempt <= retries) {
+          return new Promise((resolve) => setTimeout(resolve, interval * Math.min(attempt, 3))).then(execute);
+        }
+        throw error;
+      });
+    };
+    return execute();
+  });
+}
+
+const ProgressScreen = lazyWithRetry(() => import('./screens/ProgressScreen').then((m) => ({ default: m.ProgressScreen || (m as any).default })));
+const ChallengesScreen = lazyWithRetry(() => import('./screens/ChallengesScreen').then((m) => ({ default: m.ChallengesScreen || (m as any).default })));
+const GuideScreen = lazyWithRetry(() => import('./screens/GuideScreen').then((m) => ({ default: m.GuideScreen || (m as any).default })));
+const HadithScreen = lazyWithRetry(() => import('./screens/HadithScreen').then((m) => ({ default: m.HadithScreen || (m as any).default })));
+const HadithQudsiScreen = lazyWithRetry(() => import('./screens/HadithQudsiScreen').then((m) => ({ default: m.HadithQudsiScreen || (m as any).default })));
+const GamesScreen = lazyWithRetry(() => import('./screens/GamesScreen').then((m) => ({ default: m.GamesScreen || (m as any).default })));
+const ProphetsScreen = lazyWithRetry(() => import('./screens/ProphetsScreen').then((m) => ({ default: m.ProphetsScreen || (m as any).default })));
+const SeerahScreen = lazyWithRetry(() => import('./screens/SeerahScreen').then((m) => ({ default: m.SeerahScreen || (m as any).default })));
+const IslamicLibraryScreen = lazyWithRetry(() => import('./screens/IslamicLibraryScreen').then((m) => ({ default: m.IslamicLibraryScreen || (m as any).default })));
+const AsmaAllahScreen = lazyWithRetry(() => import('./screens/AsmaAllahScreen').then((m) => ({ default: m.AsmaAllahScreen || (m as any).default })));
+const PropheticSeerahScreen = lazyWithRetry(() => import('./screens/PropheticSeerahScreen').then((m) => ({ default: m.PropheticSeerahScreen || (m as any).default })));
+const FiqhEncyclopediaScreen = lazyWithRetry(() => import('./screens/FiqhEncyclopediaScreen').then((m) => ({ default: m.FiqhEncyclopediaScreen || (m as any).default })));
+const TadabburJournalScreen = lazyWithRetry(() => import('./screens/TadabburJournalScreen').then((m) => ({ default: m.TadabburJournalScreen || (m as any).default })));
+const MyAccountScreen = lazyWithRetry(() => import('./screens/MyAccountScreen').then((m) => ({ default: m.MyAccountScreen || (m as any).default })));
 
 export const MIN_SPLASH_VISIBILITY_MS = 1500;
 export const FONT_TIMEOUT_MS = 600;
@@ -158,7 +192,7 @@ export function useSplashInitialization(options: SplashInitOptions = {}) {
 }
 
 export const MainLayout: React.FC = () => {
-  const { currentScreen, quranFocusMode, theme, lang, navigateTo, goBack, canGoBack } = useApp();
+  const { currentScreen, quranFocusMode, setQuranFocusMode, theme, lang, navigateTo, goBack, canGoBack } = useApp();
 
   const {
     isInitializing,
@@ -173,11 +207,19 @@ export const MainLayout: React.FC = () => {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get('tab');
       if (tab === 'quran') navigateTo('quran');
+      else if (tab === 'hadith') navigateTo('hadith');
+      else if (tab === 'hadith-qudsi') navigateTo('hadith-qudsi');
       else if (tab === 'dhikr') navigateTo('dhikr');
       else if (tab === 'progress') navigateTo('progress');
       else if (tab === 'challenges') navigateTo('challenges');
-      else if (tab === 'assistant') navigateTo('assistant');
+      else if (tab === 'guide') navigateTo('guide');
+      else if (tab === 'assistant') navigateTo('thabati');
       else if (tab === 'today') navigateTo('today');
+      else if (tab === 'library') navigateTo('library');
+      else if (tab === 'asma-allah') navigateTo('asma-allah');
+      else if (tab === 'prophetic-seerah') navigateTo('prophetic-seerah');
+      else if (tab === 'fiqh') navigateTo('fiqh');
+      else if (tab === 'tadabbur') navigateTo('tadabbur');
     }
   }, [navigateTo]);
 
@@ -187,6 +229,11 @@ export const MainLayout: React.FC = () => {
 
     let removeListener: (() => void) | null = null;
     CapApp.addListener('backButton', () => {
+      // While Quran is in reading mode, Back first reveals the tools (A3.iii)
+      if (currentScreen === 'quran' && quranFocusMode) {
+        setQuranFocusMode(false);
+        return;
+      }
       if (canGoBack) {
         goBack();
       } else {
@@ -199,8 +246,15 @@ export const MainLayout: React.FC = () => {
     return () => {
       removeListener?.();
     };
-  }, [canGoBack, goBack]);
+  }, [canGoBack, goBack, currentScreen, quranFocusMode, setQuranFocusMode]);
 
+
+  const ScreenSkeleton = () => (
+    <div className="p-8 text-center text-[var(--text-muted)] font-tajawal animate-pulse space-y-3">
+      <div className="w-12 h-12 rounded-2xl bg-[var(--surface-2)] mx-auto" />
+      <div className="h-4 w-32 bg-[var(--surface-2)] rounded-full mx-auto" />
+    </div>
+  );
 
   const renderScreen = () => {
     switch (currentScreen) {
@@ -209,17 +263,121 @@ export const MainLayout: React.FC = () => {
       case 'today':
         return <TodayScreen />;
       case 'progress':
-        return <ProgressScreen />;
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل شاشة التقدم">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <ProgressScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
       case 'challenges':
-        return <ChallengesScreen />;
-      case 'assistant':
-        return <AssistantScreen />;
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل شاشة التحديات">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <ChallengesScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
+      case 'guide':
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل شاشة الدليل">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <GuideScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
       case 'quran':
         return <QuranScreen />;
+      case 'hadith':
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل شاشة الأحاديث النبوية">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <HadithScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
+      case 'hadith-qudsi':
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل شاشة الأحاديث القدسية">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <HadithQudsiScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
+      case 'games':
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل شاشة الأسئلة والتحديات">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <GamesScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
+      case 'prophets':
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل شاشة قصص الأنبياء">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <ProphetsScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
+      case 'seerah':
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل شاشة السيرة النبوية">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <SeerahScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
+      case 'library':
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل المكتبة الإسلامية">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <IslamicLibraryScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
+      case 'asma-allah':
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل شاشة أسماء الله الحسنى">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <AsmaAllahScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
+      case 'prophetic-seerah':
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل كتاب السيرة النبوية">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <PropheticSeerahScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
+      case 'fiqh':
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل موسوعة الفقه الميسّر">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <FiqhEncyclopediaScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
+      case 'tadabbur':
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل دفتر التدبّر">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <TadabburJournalScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
       case 'dhikr':
         return <DhikrScreen />;
       case 'account':
-        return <MyAccountScreen />;
+        return (
+          <ErrorBoundary fallbackTitle="تعذر تحميل شاشة الإعدادات">
+            <Suspense fallback={<ScreenSkeleton />}>
+              <MyAccountScreen />
+            </Suspense>
+          </ErrorBoundary>
+        );
       case 'onboarding':
         return <OnboardingScreen />;
       default:
@@ -228,15 +386,12 @@ export const MainLayout: React.FC = () => {
   };
 
   const isQuranReading = currentScreen === 'quran';
-  const isAssistant = currentScreen === 'assistant';
 
   return (
-    <div className={`min-h-screen flex flex-col min-w-0 w-full overflow-x-clip transition-colors ${
+    <div className={`min-h-screen flex flex-col min-w-0 w-full overflow-x-clip transition-colors duration-200 ${
       isQuranReading
-        ? 'bg-[#F7F4EB] text-stone-900'
-        : theme === 'dark'
-        ? 'bg-[#0B1325] text-[#F1F5F9]'
-        : 'bg-[#FAF6EE] text-[#152A23]'
+        ? 'bg-[var(--quran-chrome-bg)] text-[var(--text)]'
+        : 'bg-[var(--bg)] text-[var(--text)]'
     }`}>
       {/* 
         Phase C: Genuine App Splash Screen
@@ -257,24 +412,22 @@ export const MainLayout: React.FC = () => {
       */}
       <TopBar />
 
+      {/* Non-blocking Offline Status Pill directly under Top Bar */}
+      <OfflineIndicator />
+
       {/* Main Content Area */}
       <main className={`flex-1 w-full max-w-full overflow-x-clip min-w-0 mx-auto ${
         isQuranReading
           ? `max-w-none px-0 pt-0 ${quranFocusMode ? 'pb-2' : 'pb-28'}`
-          : isAssistant
-          ? 'w-full max-w-full px-0 pt-0 pb-0 flex flex-col h-[calc(100dvh-var(--app-header-h))] min-h-0 overflow-hidden'
           : 'max-w-4xl px-4 pt-6 pb-28 sm:pb-24'
       }`}>
-        <div key={currentScreen} className={`animate-screen-fade ${isAssistant ? 'flex flex-col flex-1 h-full min-h-0 w-full' : ''}`}>
+        <div key={currentScreen} className="animate-screen-fade">
           {renderScreen()}
         </div>
       </main>
 
       {/* Persistent Bottom Tab Bar Navigation */}
       <BottomTabBar />
-
-      {/* Ambient Offline Status Indicator */}
-      <OfflineIndicator />
     </div>
   );
 };
@@ -282,7 +435,9 @@ export const MainLayout: React.FC = () => {
 export default function App() {
   return (
     <AppProvider>
-      <MainLayout />
+      <ThemeProvider>
+        <MainLayout />
+      </ThemeProvider>
     </AppProvider>
   );
 }

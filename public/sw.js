@@ -1,9 +1,9 @@
 // Production Progressive Web App Service Worker for Thabat (ثبات)
 // Fully Offline-First Architecture for 100% Offline Holy Quran, Adhkar, and Habits
 
-const STATIC_CACHE_NAME = 'thabat-static-v2';
-const DATA_CACHE_NAME = 'thabat-data-v2';
-const FONTS_CACHE_NAME = 'thabat-fonts-v2';
+const STATIC_CACHE_NAME = 'thabat-static-v3';
+const DATA_CACHE_NAME = 'thabat-data-v3';
+const FONTS_CACHE_NAME = 'thabat-fonts-v3';
 
 const CORE_STATIC_ASSETS = [
   '/',
@@ -80,6 +80,19 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
+  // Bypass Vite development files, live modules, and HMR
+  if (
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/node_modules/') ||
+    url.pathname.includes('.tsx') ||
+    url.pathname.includes('.ts') ||
+    url.searchParams.has('t') ||
+    url.searchParams.has('v')
+  ) {
+    return;
+  }
+
   // 1. Google Fonts & Web Font Binaries: Cache-First
   if (
     url.hostname === 'fonts.googleapis.com' ||
@@ -140,25 +153,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Dynamic AI Assistant API Routes: Graceful Offline Fallback
-  if (url.pathname.startsWith('/api/assistant/')) {
-    event.respondWith(
-      fetch(request).catch(() => {
-        return new Response(
-          JSON.stringify({
-            offline: true,
-            reply:
-              'أنت الآن في وضع عدم الاتصال بالإنترنت (Offline Mode). جميع وظائف المصحف الشريف، الأذكار، العادات، والختمة الجماعية متاحة تماماً دون إنترنت. سيستأنف المساعد القرآني الذكي عمله فور عودة الاتصال.',
-            role: 'assistant',
-          }),
-          { headers: { 'Content-Type': 'application/json' }, status: 200 }
-        );
-      })
-    );
-    return;
-  }
-
-  // 4. HTML Navigation / Page Requests: Network-First with Cache Fallback to Shell
+  // 3. HTML Navigation / Page Requests: Network-First with Cache Fallback to Shell
   if (request.mode === 'navigate' || request.destination === 'document') {
     event.respondWith(
       fetch(request)

@@ -16,6 +16,14 @@ import {
   ChevronLeft,
   Languages,
   MoreHorizontal,
+  Download,
+  WifiOff,
+  RotateCcw,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Gauge,
+  EyeOff,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
@@ -32,15 +40,37 @@ import {
   QuranVerse,
   getCachedPageVerses,
   getMushafImageUrl,
+  getWorkingMirrorIndex,
+  setWorkingMirrorIndex,
+  getMushafImageMirrorsCount,
+  MUSHAF_IMAGE_MIRRORS,
   toArabicNumeral,
   formatQuranVerseHtml,
 } from '../lib/quranApi';
+import { getMushafImageOffline } from '../lib/offlineDatabase';
 import { QuranStudyPanel, StudyTab } from '../components/QuranStudyPanel';
 import { EnglishQuranReader } from '../components/EnglishQuranReader';
-import { QuranIndexModal } from '../components/QuranIndexModal';
+import { ModalShell } from '../components/ui/ModalShell';
+import {
+  STORAGE_KEY_IMMERSIVE,
+  STORAGE_KEY_IMMERSIVE_HINT,
+  STORAGE_KEY_FLIP_MODE,
+  STORAGE_KEY_FLIP_BENCH,
+  FlipModeSetting,
+  EffectiveFlipMode,
+  resolveFlipMode,
+} from '../lib/quranPerformance';
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { getBookmarks, toggleBookmarkForPage, QuranBookmark } from '../lib/bookmarks';
+import { ENABLE_SCANNED_IMAGE_MODE } from '../config';
+
+const QuranIndexModal = React.lazy(() => import('../components/QuranIndexModal').then((m) => ({ default: m.QuranIndexModal })));
+const QuranPerformanceModal = React.lazy(() => import('../components/QuranPerformanceModal').then((m) => ({ default: m.QuranPerformanceModal })));
 
 const STORAGE_KEY_LAST_PAGE = 'thabat_last_quran_page';
 const STORAGE_KEY_BOOKMARK = 'thabat_quran_bookmark';
+const STORAGE_KEY_LAST_READ_AT = 'thabat_quran_last_read_at_v1';
 const STORAGE_KEY_VIEW_MODE = 'thabat_quran_view_mode'; // 'text' | 'image' | 'english'
 const STORAGE_KEY_FONT_SIZE = 'thabat_quran_font_size'; // 1 | 2 | 3 | 4
 const STORAGE_KEY_PAGE_SOUND = 'thabat_quran_page_sound'; // 'true' | 'false'
@@ -153,12 +183,18 @@ export const QuranScreen: React.FC = () => {
     locale,
     isRTL,
     t,
+    theme,
+    navigateTo,
     quranFocusMode,
+    setQuranFocusMode,
     toggleQuranFocusMode,
     recordPageRead,
     finishQuranKhatmah,
     completedJuz,
   } = useApp();
+
+  // Cached blob URLs for offline scanned images
+  const [offlineImageUrls, setOfflineImageUrls] = useState<Map<number, string>>(new Map());
 
   // Page state (1 to 604)
   const [currentPage, setCurrentPage] = useState<number>(() => {
@@ -167,8 +203,25 @@ export const QuranScreen: React.FC = () => {
     return num >= 1 && num <= 604 ? num : 1;
   });
 
-  // Bookmark state
+  // Query offline image blob when page changes
+  useEffect(() => {
+    let isCancelled = false;
+    getMushafImageOffline(currentPage).then((blob) => {
+      if (!isCancelled && blob) {
+        const objectUrl = URL.createObjectURL(blob);
+        setOfflineImageUrls((prev) => new Map(prev).set(currentPage, objectUrl));
+      }
+    }).catch(() => {});
+    return () => {
+      isCancelled = true;
+    };
+  }, [currentPage]);
+
+  // Bookmarks state (multiple bookmarks with legacy sync)
+  const [bookmarksList, setBookmarksList] = useState<QuranBookmark[]>(() => getBookmarks());
   const [bookmarkedPage, setBookmarkedPage] = useState<number | null>(() => {
+    const list = getBookmarks();
+    if (list.length > 0) return list[0].page;
     const saved = localStorage.getItem(STORAGE_KEY_BOOKMARK);
     if (!saved) return null;
     const num = parseInt(saved, 10);
@@ -185,7 +238,7 @@ export const QuranScreen: React.FC = () => {
   // Strictly evaluates defaultView so Arabic never defaults to English
   const [activeView, setActiveView] = useState<'arabic' | 'text' | 'image' | 'english'>(() => {
     const saved = localStorage.getItem(STORAGE_KEY_VIEW_MODE);
-    if (saved === 'image') return 'image';
+    if (saved === 'image' && ENABLE_SCANNED_IMAGE_MODE) return 'image';
     return defaultView;
   });
 
@@ -251,10 +304,20 @@ export const QuranScreen: React.FC = () => {
     return !getCachedPageVerses(currentPage);
   });
   const [textError, setTextError] = useState<boolean>(false);
+  const [technicalError, setTechnicalError] = useState<{
+    urlAttempted: string;
+    httpStatusOrMessage: string;
+    origin: string;
+    sourcesTried: string[];
+    pageNumber: number;
+    timestamp: string;
+  } | null>(null);
+  const [showTechDetails, setShowTechDetails] = useState<boolean>(false);
+  const [copiedTechDetails, setCopiedTechDetails] = useState<boolean>(false);
 
   // Scanned Image State
   const [imageError, setImageError] = useState<boolean>(false);
-  const [imageMirrorIndex, setImageMirrorIndex] = useState<number>(0);
+  const [imageMirrorIndex, setImageMirrorIndex] = useState<number>(() => getWorkingMirrorIndex());
   const [isImageLoading, setIsImageLoading] = useState<boolean>(true);
 
   // Swipe Gesture Animation & Drag State
@@ -267,6 +330,25 @@ export const QuranScreen: React.FC = () => {
   const preventAyahClickUntilRef = useRef<number>(0);
   const ayahTouchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const pageContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Immersive Reading Mode Settings (Part A)
+  const [immersiveSetting, setImmersiveSetting] = useState<'on' | 'off'>(() => {
+    const saved = localStorage.getItem(STORAGE_KEY_IMMERSIVE);
+    return saved === 'off' ? 'off' : 'on';
+  });
+  const [showImmersiveHint, setShowImmersiveHint] = useState<boolean>(false);
+  const [handleFaded, setHandleFaded] = useState<boolean>(false);
+  const autoHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isPageInputFocusedRef = useRef<boolean>(false);
+  const hasAutoEnteredImmersiveRef = useRef<boolean>(false);
+
+  // Animation Mode Settings (Part B)
+  const [flipModeSetting, setFlipModeSetting] = useState<FlipModeSetting>(() => {
+    const saved = localStorage.getItem(STORAGE_KEY_FLIP_MODE);
+    return (saved as FlipModeSetting) || 'auto';
+  });
+  const effectiveFlipMode = resolveFlipMode(flipModeSetting);
+  const [showPerfModal, setShowPerfModal] = useState<boolean>(false);
 
   // Page Turn Animation & Sound State
   const [isSoundEnabled, setIsSoundEnabled] = useState<boolean>(() => {
@@ -281,6 +363,7 @@ export const QuranScreen: React.FC = () => {
     direction: 'next' | 'prev';
     targetPage: number;
     targetVerses: QuranVerse[];
+    mode?: EffectiveFlipMode;
   } | null>(null);
   const isTurningRef = useRef<boolean>(false);
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -293,9 +376,137 @@ export const QuranScreen: React.FC = () => {
       if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
       if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
       if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
+      if (autoHideTimerRef.current) clearTimeout(autoHideTimerRef.current);
       isTurningRef.current = false;
     };
   }, []);
+
+  // Auto-entry into immersive reading mode after first page render (A1)
+  useEffect(() => {
+    if (hasAutoEnteredImmersiveRef.current) return;
+    if (immersiveSetting === 'on' && !isTextLoading) {
+      hasAutoEnteredImmersiveRef.current = true;
+      setQuranFocusMode(true);
+    }
+  }, [immersiveSetting, isTextLoading, setQuranFocusMode]);
+
+  // One-time hint when reading mode is entered for the first time (A7)
+  useEffect(() => {
+    if (quranFocusMode) {
+      const hintShown = localStorage.getItem(STORAGE_KEY_IMMERSIVE_HINT);
+      if (!hintShown) {
+        localStorage.setItem(STORAGE_KEY_IMMERSIVE_HINT, 'true');
+        setShowImmersiveHint(true);
+        const timer = setTimeout(() => {
+          setShowImmersiveHint(false);
+        }, 4000);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [quranFocusMode]);
+
+  // Handle fading 2s after entering reading mode (A3.i)
+  useEffect(() => {
+    if (quranFocusMode) {
+      setHandleFaded(false);
+      const timer = setTimeout(() => {
+        setHandleFaded(true);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [quranFocusMode]);
+
+  // Android hardware Back button listener for reading mode (A3.iii)
+  useEffect(() => {
+    if (!quranFocusMode) return;
+
+    let removeCapListener: (() => void) | null = null;
+    if (typeof Capacitor !== 'undefined' && Capacitor.isNativePlatform()) {
+      CapApp.addListener('backButton', () => {
+        const anyModalOpen =
+          showIndexModal ||
+          showTajweedModal ||
+          showStudyPanel ||
+          showPerfModal;
+        if (!anyModalOpen) {
+          setQuranFocusMode(false);
+        }
+      }).then((handle) => {
+        removeCapListener = () => handle.remove();
+      }).catch(() => {});
+    }
+
+    return () => {
+      if (removeCapListener) removeCapListener();
+    };
+  }, [quranFocusMode, showIndexModal, showTajweedModal, showStudyPanel, showPerfModal, setQuranFocusMode]);
+
+  // Reset auto-hide timer whenever user interacts with tools (A4)
+  const resetAutoHideTimer = useCallback(() => {
+    if (autoHideTimerRef.current) {
+      clearTimeout(autoHideTimerRef.current);
+      autoHideTimerRef.current = null;
+    }
+    const isImmersiveOn = localStorage.getItem(STORAGE_KEY_IMMERSIVE) !== 'off';
+    if (!isImmersiveOn || quranFocusMode) return;
+
+    const isAnyModalOpen =
+      showIndexModal ||
+      showTajweedModal ||
+      showStudyPanel ||
+      showPerfModal;
+
+    if (isAnyModalOpen || showMoreMenu || isPageInputFocusedRef.current) {
+      return;
+    }
+
+    autoHideTimerRef.current = setTimeout(() => {
+      if (showMoreMenu || isPageInputFocusedRef.current) return;
+      setQuranFocusMode(true);
+    }, 8000);
+  }, [quranFocusMode, showIndexModal, showTajweedModal, showStudyPanel, showPerfModal, showMoreMenu, setQuranFocusMode]);
+
+  useEffect(() => {
+    if (!quranFocusMode) {
+      resetAutoHideTimer();
+    } else if (autoHideTimerRef.current) {
+      clearTimeout(autoHideTimerRef.current);
+      autoHideTimerRef.current = null;
+    }
+  }, [quranFocusMode, resetAutoHideTimer]);
+
+  // Idle precomputation of adjacent page HTML markup (B3)
+  useEffect(() => {
+    if (viewMode !== 'text' && viewMode !== 'arabic') return;
+    const scheduleIdle =
+      typeof window !== 'undefined' && 'requestIdleCallback' in window
+        ? (window as unknown as { requestIdleCallback: (cb: () => void) => number }).requestIdleCallback
+        : (cb: () => void) => setTimeout(cb, 120);
+
+    const handle = scheduleIdle(() => {
+      const nextP = currentPage < 604 ? currentPage + 1 : null;
+      const prevP = currentPage > 1 ? currentPage - 1 : null;
+      [nextP, prevP].forEach((p) => {
+        if (!p) return;
+        const cached = getCachedPageVerses(p);
+        if (cached && cached.length > 0) {
+          cached.forEach((v) => formatQuranVerseHtml(v.text_uthmani_tajweed));
+        } else {
+          fetchTajweedPage(p)
+            .then((verses) => {
+              verses.forEach((v) => formatQuranVerseHtml(v.text_uthmani_tajweed));
+            })
+            .catch(() => {});
+        }
+      });
+    });
+
+    return () => {
+      if (typeof window !== 'undefined' && 'cancelIdleCallback' in window && typeof handle === 'number') {
+        (window as unknown as { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(handle);
+      }
+    };
+  }, [currentPage, viewMode]);
 
   const toggleSound = () => {
     setIsSoundEnabled((prev) => {
@@ -312,11 +523,15 @@ export const QuranScreen: React.FC = () => {
   const showUI = !quranFocusMode;
   const toggleUI = () => {
     toggleQuranFocusMode();
+    resetAutoHideTimer();
   };
   // Current active Surah for this page:
-  // Derived from the actual first verse rendered on the page (primary source of truth),
-  // ensuring absolute accuracy for multi-Surah pages and mid-page Surah starts.
+  // Derived strictly from getSurahForPage when text fails or is loading,
+  // ensuring that an error never retains a stale Surah name from a previously loaded page.
   const currentSurah = React.useMemo(() => {
+    if (textError) {
+      return getSurahForPage(currentPage);
+    }
     if (pageVerses.length > 0 && !isTextLoading) {
       return getSurahForRenderedPage(currentPage, pageVerses);
     }
@@ -325,10 +540,10 @@ export const QuranScreen: React.FC = () => {
       return getSurahForRenderedPage(currentPage, cached);
     }
     return getSurahForPage(currentPage);
-  }, [currentPage, pageVerses, isTextLoading]);
+  }, [currentPage, pageVerses, isTextLoading, textError]);
   const currentJuz = getJuzForPage(currentPage);
   const currentHizb = getHizbNumberForPage(currentPage);
-  const isBookmarked = bookmarkedPage === currentPage;
+  const isBookmarked = bookmarksList.some((b) => b.page === currentPage) || bookmarkedPage === currentPage;
 
   // Selected verse object
   const selectedVerse = pageVerses.find((v) => v.verse_key === selectedVerseKey) || null;
@@ -336,6 +551,7 @@ export const QuranScreen: React.FC = () => {
   // Persist settings
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_LAST_PAGE, currentPage.toString());
+    localStorage.setItem(STORAGE_KEY_LAST_READ_AT, new Date().toISOString());
     recordPageRead(currentPage);
   }, [currentPage, recordPageRead]);
 
@@ -347,27 +563,7 @@ export const QuranScreen: React.FC = () => {
     localStorage.setItem(STORAGE_KEY_FONT_SIZE, fontSizeLevel.toString());
   }, [fontSizeLevel]);
 
-  // Synchronize bookmark state when reset or modified externally
-  useEffect(() => {
-    const handleBookmarkSync = () => {
-      const saved = localStorage.getItem(STORAGE_KEY_BOOKMARK);
-      if (!saved) {
-        setBookmarkedPage(null);
-        return;
-      }
-      const num = parseInt(saved, 10);
-      setBookmarkedPage(Number.isInteger(num) && num >= 1 && num <= 604 ? num : null);
-    };
 
-    if (typeof window !== 'undefined') {
-      window.addEventListener('storage', handleBookmarkSync);
-      window.addEventListener('thabat_data_reset', handleBookmarkSync);
-      return () => {
-        window.removeEventListener('storage', handleBookmarkSync);
-        window.removeEventListener('thabat_data_reset', handleBookmarkSync);
-      };
-    }
-  }, []);
 
   // Fetch verified verses whenever page changes
   useEffect(() => {
@@ -375,6 +571,9 @@ export const QuranScreen: React.FC = () => {
     const cached = getCachedPageVerses(currentPage);
     if (!cached || cached.length === 0) {
       setIsTextLoading(true);
+      setPageVerses([]); // reset so stale verses from old page are never retained
+    } else {
+      setPageVerses(cached);
     }
     setTextError(false);
 
@@ -399,6 +598,21 @@ export const QuranScreen: React.FC = () => {
         if (active) {
           setTextError(true);
           setIsTextLoading(false);
+          setPageVerses([]); // clear on error
+          const rawBase = import.meta.env?.BASE_URL || '/';
+          const baseUrl = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+          setTechnicalError({
+            urlAttempted: `${baseUrl}offline/quran/pages/${currentPage}.json`,
+            httpStatusOrMessage: err instanceof Error ? err.message : String(err),
+            origin: typeof window !== 'undefined' ? window.location.origin : 'app://localhost',
+            sourcesTried: [
+              'bundled (/offline/quran/pages)',
+              'cache (IndexedDB/CacheStorage)',
+              'network (api.quran.com)',
+            ],
+            pageNumber: currentPage,
+            timestamp: new Date().toISOString(),
+          });
         }
       });
 
@@ -435,7 +649,7 @@ export const QuranScreen: React.FC = () => {
       }
       setCurrentPage(page);
       setImageError(false);
-      setImageMirrorIndex(0);
+      setImageMirrorIndex(getWorkingMirrorIndex());
       setIsImageLoading(true);
       setShowIndexModal(false);
       setDragOffset(0);
@@ -458,6 +672,41 @@ export const QuranScreen: React.FC = () => {
     }
   }, []);
 
+  // Synchronize bookmark state and external page navigation
+  useEffect(() => {
+    const handleBookmarkSync = () => {
+      const list = getBookmarks();
+      setBookmarksList(list);
+      const saved = localStorage.getItem(STORAGE_KEY_BOOKMARK);
+      if (!saved) {
+        setBookmarkedPage(list[0]?.page ?? null);
+        return;
+      }
+      const num = parseInt(saved, 10);
+      setBookmarkedPage(Number.isInteger(num) && num >= 1 && num <= 604 ? num : (list[0]?.page ?? null));
+    };
+
+    const handleNavigatePage = (e: Event) => {
+      const custom = e as CustomEvent<number>;
+      if (typeof custom?.detail === 'number' && custom.detail >= 1 && custom.detail <= 604) {
+        goToPage(custom.detail);
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', handleBookmarkSync);
+      window.addEventListener('thabat_data_reset', handleBookmarkSync);
+      window.addEventListener('thabat_bookmarks_changed', handleBookmarkSync);
+      window.addEventListener('thabat_navigate_page', handleNavigatePage);
+      return () => {
+        window.removeEventListener('storage', handleBookmarkSync);
+        window.removeEventListener('thabat_data_reset', handleBookmarkSync);
+        window.removeEventListener('thabat_bookmarks_changed', handleBookmarkSync);
+        window.removeEventListener('thabat_navigate_page', handleNavigatePage);
+      };
+    }
+  }, [goToPage]);
+
   // Trigger page turn with subtle animation & soft paper sound
   const triggerTurn = useCallback(
     async (direction: 'next' | 'prev', targetPage: number, targetVerseKey?: string) => {
@@ -470,16 +719,23 @@ export const QuranScreen: React.FC = () => {
         playPaperTurnSound();
       }
 
+      // Automatically hide revealed tools on page turn when immersive mode is active (A4)
+      if (immersiveSetting !== 'off' && !quranFocusMode) {
+        setQuranFocusMode(true);
+      }
+
       // Check prefers-reduced-motion
       const prefersReducedMotion =
         typeof window !== 'undefined' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      if (prefersReducedMotion) {
+      const activeMode = resolveFlipMode(flipModeSetting, { prefersReducedMotion });
+
+      if (prefersReducedMotion || activeMode === 'none') {
         goToPage(targetPage, targetVerseKey);
         setTimeout(() => {
           isTurningRef.current = false;
-        }, 60);
+        }, 50);
         return;
       }
 
@@ -493,7 +749,7 @@ export const QuranScreen: React.FC = () => {
           try {
             targetVerses = await fetchTajweedPage(targetPage);
           } catch {
-            // Graceful fallback: commit page without 3D animation if network fails
+            // Graceful fallback: commit page without animation if network fails
             goToPage(targetPage, targetVerseKey);
             isTurningRef.current = false;
             return;
@@ -518,8 +774,8 @@ export const QuranScreen: React.FC = () => {
           if (testImg.complete) {
             done();
           } else {
-            // Maximum wait of 500ms so slow network never hangs the reader
-            setTimeout(done, 500);
+            // Maximum wait of 400ms so slow network never hangs the reader
+            setTimeout(done, 400);
           }
         });
       }
@@ -529,6 +785,7 @@ export const QuranScreen: React.FC = () => {
         direction,
         targetPage,
         targetVerses,
+        mode: activeMode,
       });
       setTurnAnimation({ direction, stage: 'exit' });
       setDragOffset(0);
@@ -537,21 +794,33 @@ export const QuranScreen: React.FC = () => {
       if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
       if (flipTimerRef.current) clearTimeout(flipTimerRef.current);
 
+      // Wait two requestAnimationFrames so target page is painted BEFORE animation runs (B2)
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      });
+
+      const isSimple = activeMode === 'simple';
+      const durationMs = isSimple ? 180 : 260;
+
       exitTimerRef.current = setTimeout(() => {
         setTurnAnimation({ direction, stage: 'enter' });
-      }, 140);
+      }, isSimple ? 90 : 130);
       enterTimerRef.current = setTimeout(() => {
         setTurnAnimation(null);
-      }, 150);
+      }, isSimple ? 90 : 130);
 
-      // Commit 300ms physical flip
+      // Commit physical flip (260ms for 3D flip, 180ms for simple slide)
       flipTimerRef.current = setTimeout(() => {
         goToPage(targetPage, targetVerseKey);
         setTurnState(null);
         isTurningRef.current = false;
-      }, 300);
+      }, durationMs);
     },
-    [currentPage, isSoundEnabled, viewMode, goToPage]
+    [currentPage, isSoundEnabled, viewMode, goToPage, immersiveSetting, quranFocusMode, setQuranFocusMode, flipModeSetting]
   );
 
   const nextPage = useCallback(() => {
@@ -660,13 +929,18 @@ export const QuranScreen: React.FC = () => {
     }
   }, [selectedVerseKey, isTextLoading]);
 
-  // SWIPE GESTURES:
-  // Strictly separates horizontal page-turning from vertical scrolling.
-  // Uses a dead-zone threshold (12px) before locking the gesture direction.
-  // Normal vertical scrolling NEVER triggers page flip.
-  const handlePointerDown = (clientX: number, clientY: number) => {
+  // SWIPE GESTURES & RESOLVER (A5):
+  // Single place, with refs, no React state updates during touchmove.
+  // Horizontal swipe (|dx| >= 35px and |dx| > 1.3 * |dy|) turns the page in RTL.
+  // Tap (< 10px and < 300ms) on a verse opens study panel; on empty margin toggles tools.
+  const dragStartTimeRef = useRef<number>(0);
+  const dragTargetRef = useRef<EventTarget | null>(null);
+
+  const handlePointerDown = (clientX: number, clientY: number, target?: EventTarget | null) => {
     dragStartXRef.current = clientX;
     dragStartYRef.current = clientY;
+    dragStartTimeRef.current = performance.now();
+    dragTargetRef.current = target || null;
     gestureDirectionRef.current = 'undetermined';
     hasMovedRef.current = false;
   };
@@ -678,7 +952,7 @@ export const QuranScreen: React.FC = () => {
     const absX = Math.abs(diffX);
     const absY = Math.abs(diffY);
 
-    if (absX > 8 || absY > 8) {
+    if (absX >= 10 || absY >= 10) {
       hasMovedRef.current = true;
       preventAyahClickUntilRef.current = Date.now() + 600;
     }
@@ -691,29 +965,14 @@ export const QuranScreen: React.FC = () => {
       }
 
       // Determine and LOCK gesture direction
-      // If horizontal movement is distinctly greater than vertical movement
-      if (absX > absY * 1.35 && absX >= 12) {
+      if (absX >= 12 && absX > absY * 1.35) {
         gestureDirectionRef.current = 'horizontal';
-        setIsDragging(true);
       } else {
-        // Any vertical or diagonal gesture is locked to vertical scroll
         gestureDirectionRef.current = 'vertical';
-        setIsDragging(false);
         hasMovedRef.current = true;
         preventAyahClickUntilRef.current = Date.now() + 600;
-        return; // Allow normal scrolling, do not track dragOffset
+        return;
       }
-    }
-
-    // Once locked:
-    // If vertical, NEVER update dragOffset or trigger page flip
-    if (gestureDirectionRef.current === 'vertical') {
-      return;
-    }
-
-    // If locked to horizontal, update dragOffset for existing visual page-flip effect
-    if (gestureDirectionRef.current === 'horizontal') {
-      setDragOffset(Math.max(-100, Math.min(100, diffX)));
     }
   };
 
@@ -724,72 +983,68 @@ export const QuranScreen: React.FC = () => {
       return;
     }
 
-    const diffX = clientX - dragStartXRef.current;
-    const diffY = clientY - dragStartYRef.current;
+    const startX = dragStartXRef.current;
+    const startY = dragStartYRef.current;
+    const startTime = dragStartTimeRef.current;
+    const target = dragTargetRef.current;
+    const duration = performance.now() - startTime;
+
+    const diffX = clientX - startX;
+    const diffY = clientY - startY;
     const absX = Math.abs(diffX);
     const absY = Math.abs(diffY);
     const lockedDirection = gestureDirectionRef.current;
     const hadMoved = hasMovedRef.current;
-
-    if (absX > 8 || absY > 8 || lockedDirection === 'vertical') {
-      preventAyahClickUntilRef.current = Date.now() + 600;
-    }
 
     // Reset gesture tracking refs
     dragStartXRef.current = null;
     dragStartYRef.current = null;
     gestureDirectionRef.current = 'undetermined';
     setIsDragging(false);
+    setDragOffset(0);
 
     // Keep hadMoved true for a brief window so any trailing onClick from release is ignored
     setTimeout(() => {
       hasMovedRef.current = false;
     }, 250);
 
-    // Case 1: Vertical gesture -> Normal scrolling. NEVER trigger page flip!
-    if (lockedDirection === 'vertical') {
-      setDragOffset(0);
+    // Case 1: Downward swipe starting inside top 64px of screen when scrolled to top (A3.ii)
+    const isScrollAtTop = (document.scrollingElement?.scrollTop || window.scrollY || 0) <= 4;
+    if (quranFocusMode && startY <= 64 && isScrollAtTop && diffY >= 30 && diffY > 1.3 * absX) {
+      setQuranFocusMode(false);
+      resetAutoHideTimer();
       return;
     }
 
-    // Case 2: Confirmed Horizontal gesture -> Trigger page flip if movement was sufficient
-    if (lockedDirection === 'horizontal') {
+    // Case 2: Confirmed Horizontal gesture -> Trigger page flip (diffX > 35 is next in RTL)
+    if (lockedDirection === 'horizontal' || (absX >= 35 && absX > absY * 1.3)) {
+      preventAyahClickUntilRef.current = Date.now() + 600;
       if (diffX > 35 && absX > absY * 1.3) {
         nextPage();
       } else if (diffX < -35 && absX > absY * 1.3) {
         prevPage();
-      } else {
-        setDragOffset(0);
       }
       return;
     }
 
-    // Case 3: Direction was undetermined (tiny movement < 12px)
-    setDragOffset(0);
+    // Case 3: Vertical gesture -> Normal scrolling. NEVER trigger page flip!
+    if (lockedDirection === 'vertical' || absY > 12) {
+      return;
+    }
 
-    // Pure Tap detection: only if pointer did not move (< 8px)
-    if (!hadMoved && absX < 8 && absY < 8) {
-      if (pageContainerRef.current) {
-        const rect = pageContainerRef.current.getBoundingClientRect();
-        const tapX = clientX - rect.left;
-        const width = rect.width;
-
-        if (tapX > width * 0.85) {
-          nextPage();
-        } else if (tapX < width * 0.15) {
-          prevPage();
-        } else {
-          // Tapping center toggles showUI (immersive mode)
-          toggleUI();
-        }
-      } else {
+    // Case 4: Pure Tap detection: only if pointer did not move (< 10px, < 300ms) (A3.iv, A5)
+    if (!hadMoved && absX < 10 && absY < 10 && duration < 300) {
+      const targetEl = target as HTMLElement | null;
+      const isVerseTarget = !!targetEl?.closest?.('.quran-ayah-marker, [data-verse-key]');
+      if (!isVerseTarget) {
+        // Tapping empty margin or center toggles showUI
         toggleUI();
       }
     }
   };
 
   const onTouchStart = (e: React.TouchEvent) => {
-    handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+    handlePointerDown(e.touches[0].clientX, e.touches[0].clientY, e.target);
   };
   const onTouchMove = (e: React.TouchEvent) => {
     handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
@@ -807,7 +1062,7 @@ export const QuranScreen: React.FC = () => {
   };
 
   const onMouseDown = (e: React.MouseEvent) => {
-    handlePointerDown(e.clientX, e.clientY);
+    handlePointerDown(e.clientX, e.clientY, e.target);
   };
   const onMouseMove = (e: React.MouseEvent) => {
     if (dragStartXRef.current !== null) {
@@ -831,13 +1086,9 @@ export const QuranScreen: React.FC = () => {
 
   // Bookmark toggle
   const toggleBookmark = () => {
-    if (isBookmarked) {
-      localStorage.removeItem(STORAGE_KEY_BOOKMARK);
-      setBookmarkedPage(null);
-    } else {
-      localStorage.setItem(STORAGE_KEY_BOOKMARK, currentPage.toString());
-      setBookmarkedPage(currentPage);
-    }
+    const res = toggleBookmarkForPage(currentPage);
+    setBookmarksList(res.bookmarks);
+    setBookmarkedPage(res.isBookmarked ? currentPage : (res.bookmarks[0]?.page ?? null));
   };
 
   // Font size classes mapping for printed Mushaf line rhythm
@@ -922,33 +1173,116 @@ export const QuranScreen: React.FC = () => {
         }`}
         style={isInteractive ? getContainerStyle(false) : { backgroundColor: '#FAF6ED' }}
       >
-        {/* Loading Spinner */}
+        {/* Loading Spinner & Themed Skeleton */}
         {isCur && isImageLoading && !imageError && (
-          <div className="py-24 text-center space-y-3">
-            <div className="w-10 h-10 rounded-full border-3 border-[#c5a059] border-t-transparent animate-spin mx-auto" />
-            <p className="font-amiri font-bold text-lg text-stone-800">
-              جاري تحميل صفحة المصحف...
-            </p>
-            <p className="text-xs text-stone-600 font-mono">صفحة {pageNumber} من 604</p>
+          <div className="w-full max-w-lg mx-auto py-12 px-4 flex flex-col items-center justify-center space-y-4">
+            <div className="w-full h-[460px] sm:h-[600px] rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] animate-pulse flex flex-col items-center justify-center p-6 space-y-4 shadow-inner">
+              <div className="w-12 h-12 rounded-full border-3 border-[var(--accent-fg)] border-t-transparent animate-spin" />
+              <p className="font-amiri font-bold text-lg text-[var(--text)]">
+                {lang === 'ar' ? 'جاري تحميل صفحة المصحف...' : 'Loading Mushaf page...'}
+              </p>
+              <p className="text-xs text-[var(--text-muted)] font-mono">
+                {lang === 'ar' ? `صفحة ${toArabicNumeral(pageNumber)} من ٦٠٤` : `Page ${pageNumber} of 604`}
+              </p>
+            </div>
           </div>
         )}
 
-        {/* Error Fallback */}
+        {/* Error Fallback: Internet check & High Contrast Theme Tokens */}
         {isCur && imageError && (
-          <div className="py-20 text-center space-y-3 max-w-md mx-auto">
-            <div className="w-12 h-12 rounded-full bg-amber-100 text-[#845b16] flex items-center justify-center mx-auto">
-              <BookOpen className="w-6 h-6" />
-            </div>
-            <h3 className="font-amiri font-bold text-lg text-stone-900">
-              تعذر تحميل صورة الصفحة
-            </h3>
-            <button
-              type="button"
-              onClick={() => setViewMode('text')}
-              className="px-4 py-2 bg-[#b8860b] text-white text-xs font-bold rounded-xl cursor-pointer"
-            >
-              التبديل إلى المصحف الرقمي 🔤
-            </button>
+          <div className="py-10 text-center space-y-4 max-w-md mx-auto px-5 bg-[var(--surface)] border border-[var(--border)] rounded-2xl shadow-md my-8">
+            {typeof navigator !== 'undefined' && !navigator.onLine ? (
+              <>
+                <div className="w-12 h-12 rounded-full bg-[var(--warning-soft)] text-[var(--warning)] flex items-center justify-center mx-auto">
+                  <WifiOff className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-amiri font-bold text-lg text-[var(--text)]">
+                    {lang === 'ar' ? 'هذه الميزة تحتاج إنترنت' : 'This feature requires internet'}
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] font-tajawal leading-relaxed">
+                    {lang === 'ar'
+                      ? 'وضع المصحف المصور يتطلب اتصالاً بالإنترنت لتنزيل صور الصفحات. يمكنك تصفح المصحف المدمج بدون إنترنت.'
+                      : 'Scanned image mode requires an internet connection. You can read the digital Quran completely offline.'}
+                  </p>
+                </div>
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('text')}
+                    className="min-h-[44px] px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold rounded-xl shadow-xs cursor-pointer active:scale-95 transition-all"
+                  >
+                    {lang === 'ar' ? 'التبديل إلى المصحف الرقمي (يعمل دون إنترنت) 🔤' : 'Switch to Digital Quran (Works Offline) 🔤'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="w-12 h-12 rounded-full bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-center mx-auto">
+                  <ImageIcon className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-amiri font-bold text-lg text-[var(--text)]">
+                    {lang === 'ar' ? 'تعذر تحميل صورة الصفحة' : 'Unable to load page image'}
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] font-tajawal leading-relaxed">
+                    {lang === 'ar'
+                      ? 'تعذر جلب صورة المصحف بعد تجربة خوادم الصور المعتمدة.'
+                      : 'Failed to retrieve the Mushaf page image after trying verified mirror servers.'}
+                  </p>
+                </div>
+                <div className="flex items-center justify-center gap-2 flex-wrap pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImageMirrorIndex(0);
+                      setIsImageLoading(true);
+                      setImageError(false);
+                    }}
+                    className="min-h-[44px] px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('text')}
+                    className="min-h-[44px] px-4 py-2 bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] border border-[var(--border)] text-[var(--text)] text-xs font-bold rounded-xl shadow-xs cursor-pointer transition-colors"
+                  >
+                    {lang === 'ar' ? 'التبديل إلى المصحف الرقمي 🔤' : 'Switch to Digital Quran 🔤'}
+                  </button>
+                </div>
+
+                {technicalError && (
+                  <div className="pt-2 text-start text-xs border-t border-[var(--border-subtle)]">
+                    <button
+                      type="button"
+                      onClick={() => setShowTechDetails((prev) => !prev)}
+                      className="w-full flex items-center justify-between py-2 text-[var(--accent-fg)] font-bold text-xs cursor-pointer"
+                    >
+                      <span>{lang === 'ar' ? 'تفاصيل تقنية' : 'Technical Details'}</span>
+                      {showTechDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </button>
+                    {showTechDetails && (
+                      <div className="mt-2 p-3 rounded-xl bg-[var(--surface-2)] text-[var(--text)] space-y-2 font-mono text-[11px] leading-relaxed break-all">
+                        <div>
+                          <span className="font-bold text-[var(--text-muted)] block font-sans">
+                            {lang === 'ar' ? 'الرابط المطلوب:' : 'Attempted URL:'}
+                          </span>
+                          <span>{technicalError.urlAttempted}</span>
+                        </div>
+                        <div>
+                          <span className="font-bold text-[var(--text-muted)] block font-sans">
+                            {lang === 'ar' ? 'المصادر المفحوصة:' : 'Mirrors Tried:'}
+                          </span>
+                          <span className="font-sans text-[11px]">{technicalError.sourcesTried.join(' ➔ ')}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
 
@@ -958,20 +1292,35 @@ export const QuranScreen: React.FC = () => {
             <img
               key={`img-${pageNumber}-${isCur ? imageMirrorIndex : 0}`}
               src={
-                pageNumber === currentPage
+                offlineImageUrls.get(pageNumber) ||
+                (pageNumber === currentPage
                   ? getMushafImageUrl(currentPage, true, imageMirrorIndex)
-                  : getMushafImageUrl(pageNumber, true, 0)
+                  : getMushafImageUrl(pageNumber, true, 0))
               }
               alt={`المصحف الشريف - صفحة ${pageNumber}`}
               onLoad={() => {
-                if (isCur) setIsImageLoading(false);
+                if (isCur) {
+                  setWorkingMirrorIndex(imageMirrorIndex);
+                  setIsImageLoading(false);
+                  setImageError(false);
+                }
               }}
               onError={() => {
                 if (isCur) {
-                  if (imageMirrorIndex === 0) setImageMirrorIndex(1);
-                  else {
+                  const totalMirrors = getMushafImageMirrorsCount();
+                  if (imageMirrorIndex + 1 < totalMirrors) {
+                    setImageMirrorIndex((prev) => prev + 1);
+                  } else {
                     setImageError(true);
                     setIsImageLoading(false);
+                    setTechnicalError({
+                      urlAttempted: getMushafImageUrl(currentPage, true, imageMirrorIndex),
+                      httpStatusOrMessage: 'All public Mushaf image mirrors failed',
+                      origin: typeof window !== 'undefined' ? window.location.origin : 'app://localhost',
+                      sourcesTried: MUSHAF_IMAGE_MIRRORS.map((m, idx) => `Mirror ${idx}: ${m(currentPage)}`),
+                      pageNumber: currentPage,
+                      timestamp: new Date().toISOString(),
+                    });
                   }
                 }
               }}
@@ -990,20 +1339,20 @@ export const QuranScreen: React.FC = () => {
 
         {/* Scanned Mushaf Bottom Page Controls */}
         {isInteractive && showUI && (
-          <div className="w-full max-w-xs mx-auto mt-2 bg-[#FAF4E2]/95 backdrop-blur-xs border border-[#c5a059]/40 rounded-2xl px-3 py-1.5 flex items-center justify-between text-stone-900 shadow-xs select-none">
+          <div className="w-full max-w-xs mx-auto mt-2 bg-[var(--toolbar-bg)] border border-[var(--toolbar-border)] rounded-2xl px-3 py-1.5 flex items-center justify-between text-[var(--text)] shadow-xs select-none">
             <button
               type="button"
               disabled={pageNumber <= 1}
               onClick={prevPage}
-              className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl bg-[#EBDCB6] hover:bg-[#e0cf9f] text-stone-800 disabled:opacity-30 disabled:pointer-events-none text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 shadow-xs"
+              className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] text-[var(--text)] disabled:opacity-30 disabled:pointer-events-none text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 shadow-xs"
               title="الصفحة السابقة"
               aria-label="الصفحة السابقة"
             >
-              <ChevronRight className="w-3.5 h-3.5 text-[#845b16]" />
+              <ChevronRight className="w-3.5 h-3.5 text-[var(--accent-fg)]" />
               <span>السابقة</span>
             </button>
 
-            <span className="font-amiri font-bold text-base text-stone-950">
+            <span className="font-amiri font-bold text-base text-[var(--text)]">
               صفحة {toArabicNumeral(pageNumber)} من ٦٠٤
             </span>
 
@@ -1011,12 +1360,12 @@ export const QuranScreen: React.FC = () => {
               type="button"
               disabled={pageNumber >= 604 && completedJuz.includes(30)}
               onClick={nextPage}
-              className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl bg-[#EBDCB6] hover:bg-[#e0cf9f] text-stone-800 disabled:opacity-30 disabled:pointer-events-none text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 shadow-xs"
+              className="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] text-[var(--text)] disabled:opacity-30 disabled:pointer-events-none text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 shadow-xs"
               title={pageNumber >= 604 ? (lang === 'ar' ? 'إتمام الختمة' : 'Complete Khatmah') : (lang === 'ar' ? 'الصفحة التالية' : 'Next Page')}
               aria-label={pageNumber >= 604 ? (lang === 'ar' ? 'إتمام الختمة' : 'Complete Khatmah') : (lang === 'ar' ? 'الصفحة التالية' : 'Next Page')}
             >
               <span>{pageNumber >= 604 ? (lang === 'ar' ? 'إتمام الختمة' : 'Finish') : (lang === 'ar' ? 'التالية' : 'Next')}</span>
-              <ChevronLeft className="w-3.5 h-3.5 text-[#845b16]" />
+              <ChevronLeft className="w-3.5 h-3.5 text-[var(--accent-fg)]" />
             </button>
           </div>
         )}
@@ -1068,7 +1417,7 @@ export const QuranScreen: React.FC = () => {
         )}
 
         {/* Traditional Top Mushaf Header Band */}
-        <div className="bg-[#F4ECD6] border-b-2 border-[#c5a059]/60 px-3 sm:px-6 py-2 flex items-center justify-between text-stone-900 w-full select-none font-tajawal">
+        <div className={`bg-[#F4ECD6] border-b-2 border-[#c5a059]/60 px-3 sm:px-6 ${quranFocusMode ? 'py-1 text-xs' : 'py-2'} flex items-center justify-between text-stone-900 w-full select-none font-tajawal`}>
           <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#845b16]">
             <span className="text-[#b8860b]">❖</span>
             <span>{juz.nameAr}</span>
@@ -1090,8 +1439,8 @@ export const QuranScreen: React.FC = () => {
         </div>
 
         {/* MUSHAF PAGE BODY */}
-        <div className="p-3 sm:p-5 mushaf-paper-surface min-h-[580px] sm:min-h-[780px] flex flex-col justify-between">
-          <div className="relative w-full h-full p-3 sm:p-6 rounded-xl border border-[#c5a059]/50 bg-[#FFFDF5]/90 shadow-inner flex-1 flex flex-col justify-center">
+        <div className={`${quranFocusMode ? 'p-1.5 sm:p-3 min-h-[520px]' : 'p-3 sm:p-5 min-h-[580px] sm:min-h-[780px]'} mushaf-paper-surface flex flex-col justify-between`}>
+          <div className={`relative w-full h-full ${quranFocusMode ? 'p-1.5 sm:p-3' : 'p-3 sm:p-6'} rounded-xl border border-[#c5a059]/50 bg-[#FFFDF5]/90 shadow-inner flex-1 flex flex-col justify-center`}>
             <div className="absolute top-1.5 start-1.5 text-[#b8860b] text-sm pointer-events-none select-none">❖</div>
             <div className="absolute top-1.5 end-1.5 text-[#b8860b] text-sm pointer-events-none select-none">❖</div>
             <div className="absolute bottom-1.5 start-1.5 text-[#b8860b] text-sm pointer-events-none select-none">❖</div>
@@ -1110,37 +1459,156 @@ export const QuranScreen: React.FC = () => {
 
             {/* Error State */}
             {isCur && textError && !isTextLoading && (
-              <div className="py-16 text-center space-y-3 max-w-md mx-auto">
+              <div className="py-12 px-4 text-center space-y-4 max-w-md mx-auto">
                 <div className="w-12 h-12 rounded-full bg-amber-100 text-[#845b16] flex items-center justify-center mx-auto">
                   <BookOpen className="w-6 h-6" />
                 </div>
-                <h3 className="font-amiri font-bold text-lg text-stone-900">
-                  تعذر تحميل النص الرقمي حالياً
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('image')}
-                  className="px-4 py-2 bg-[#b8860b] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
-                >
-                  عرض المصحف المصور 📖
-                </button>
+                <div className="space-y-1">
+                  <h3 className="font-amiri font-bold text-lg text-stone-900">
+                    {typeof navigator !== 'undefined' && !navigator.onLine
+                      ? (lang === 'ar' ? 'تعذر قراءة الصفحة من ملفات التطبيق' : 'Unable to read page from app files')
+                      : (lang === 'ar' ? 'تعذر تحميل النص الرقمي حالياً' : 'Unable to load digital Quran text right now')}
+                  </h3>
+                  <p className="text-xs text-stone-600">
+                    {lang === 'ar'
+                      ? `سورة ${getSurahForPage(pageNumber).nameAr} • صفحة ${pageNumber}`
+                      : `Surah ${getSurahForPage(pageNumber).nameEn} • Page ${pageNumber}`}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsTextLoading(true);
+                      setTextError(false);
+                      fetchTajweedPage(pageNumber)
+                        .then((loaded) => {
+                          setPageVerses(loaded);
+                          setIsTextLoading(false);
+                        })
+                        .catch((err) => {
+                          setTextError(true);
+                          setIsTextLoading(false);
+                          setPageVerses([]);
+                          const rawBase = import.meta.env?.BASE_URL || '/';
+                          const baseUrl = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+                          setTechnicalError({
+                            urlAttempted: `${baseUrl}offline/quran/pages/${pageNumber}.json`,
+                            httpStatusOrMessage: err instanceof Error ? err.message : String(err),
+                            origin: typeof window !== 'undefined' ? window.location.origin : 'app://localhost',
+                            sourcesTried: [
+                              'bundled (/offline/quran/pages)',
+                              'cache (IndexedDB/CacheStorage)',
+                              'network (api.quran.com)',
+                            ],
+                            pageNumber,
+                            timestamp: new Date().toISOString(),
+                          });
+                        });
+                    }}
+                    className="min-h-[44px] px-4 py-2 bg-[#123F35] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 hover:bg-[#1a5548] transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('image')}
+                    className="min-h-[44px] px-4 py-2 bg-[#b8860b] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer hover:bg-[#c5a059] transition-colors"
+                  >
+                    {lang === 'ar' ? 'عرض المصحف المصور 📖' : 'View Image Mushaf 📖'}
+                  </button>
+                </div>
+
+                {/* Collapsible Technical Details (B3) */}
+                {technicalError && (
+                  <div className="pt-2 text-start text-xs border-t border-[#c5a059]/30">
+                    <button
+                      type="button"
+                      onClick={() => setShowTechDetails((prev) => !prev)}
+                      className="w-full flex items-center justify-between py-2 text-[#845b16] hover:text-[#5c3e0c] font-bold text-xs cursor-pointer"
+                    >
+                      <span>{lang === 'ar' ? 'تفاصيل تقنية' : 'Technical Details'}</span>
+                      {showTechDetails ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                    </button>
+
+                    {showTechDetails && (
+                      <div className="mt-2 p-3 rounded-xl bg-black/5 text-stone-800 space-y-2 font-mono text-[11px] leading-relaxed break-all">
+                        <div>
+                          <span className="font-bold text-stone-600 block font-sans">
+                            {lang === 'ar' ? 'الرابط المطلوب:' : 'Attempted URL:'}
+                          </span>
+                          <span>{technicalError.urlAttempted}</span>
+                        </div>
+                        <div>
+                          <span className="font-bold text-stone-600 block font-sans">
+                            {lang === 'ar' ? 'رمز الخطأ / الرسالة:' : 'Error / Message:'}
+                          </span>
+                          <span className="text-red-700 font-bold">{technicalError.httpStatusOrMessage}</span>
+                        </div>
+                        <div>
+                          <span className="font-bold text-stone-600 block font-sans">
+                            {lang === 'ar' ? 'النطاق الأصلي:' : 'Origin:'}
+                          </span>
+                          <span>{technicalError.origin}</span>
+                        </div>
+                        <div>
+                          <span className="font-bold text-stone-600 block font-sans">
+                            {lang === 'ar' ? 'المصادر المفحوصة:' : 'Sources Tried:'}
+                          </span>
+                          <span className="font-sans text-[11px]">{technicalError.sourcesTried.join(' ➔ ')}</span>
+                        </div>
+                        <div className="pt-2 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                navigator.clipboard.writeText(JSON.stringify(technicalError, null, 2));
+                                setCopiedTechDetails(true);
+                                setTimeout(() => setCopiedTechDetails(false), 2000);
+                              }
+                            }}
+                            className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#123F35] text-white text-xs font-sans font-bold flex items-center gap-1.5 hover:bg-[#1a5548] cursor-pointer"
+                          >
+                            {copiedTechDetails ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-300" />
+                                <span>{lang === 'ar' ? 'تم النسخ' : 'Copied'}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>{lang === 'ar' ? 'نسخ التفاصيل' : 'Copy'}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
             {/* Flowing Pure Verses */}
             {verses.length > 0 && (!isCur || (!isTextLoading && !textError)) && (
               <div className="w-full">
-                {renderPageVerses(
-                  verses,
-                  pageNumber,
-                  getFontSizeClass(),
-                  isInteractive ? selectedVerseKey : null,
-                  isInteractive ? handleSelectAyah : () => {},
-                  isInteractive ? onAyahPointerDown : () => {},
-                  isInteractive ? onAyahPointerUp : () => {},
-                  isInteractive ? isAllowedToClickAyah : () => false,
-                  lang
-                )}
+                <MemoizedMushafVerses
+                  verses={verses}
+                  pageNumber={pageNumber}
+                  fontSizeClass={getFontSizeClass()}
+                  selectedVerseKey={isInteractive ? selectedVerseKey : null}
+                  onSelectVerse={isInteractive ? handleSelectAyah : () => {}}
+                  onAyahPointerDown={isInteractive ? onAyahPointerDown : () => {}}
+                  onAyahPointerUp={isInteractive ? onAyahPointerUp : () => {}}
+                  isAllowedToClickAyah={isInteractive ? isAllowedToClickAyah : () => false}
+                  lang={lang}
+                />
               </div>
             )}
           </div>
@@ -1193,28 +1661,79 @@ export const QuranScreen: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen pb-14 select-none bg-[#F5F0E6] text-stone-900 transition-colors w-full max-w-full overflow-x-clip min-w-0 px-0">
-      
+    <div
+      className={`relative select-none bg-[var(--quran-chrome-bg)] text-[var(--text)] transition-colors w-full max-w-full overflow-x-clip min-w-0 px-0 ${
+        quranFocusMode
+          ? 'min-h-[100dvh] pb-0 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]'
+          : 'min-h-screen pb-14'
+      }`}
+    >
+      {/* Top Center Handle for Reading Mode (floating absolute above page without taking vertical space) */}
+      {quranFocusMode && !showUI && (
+        <div className="absolute top-1 left-1/2 -translate-x-1/2 z-40 flex items-center justify-center pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setQuranFocusMode(false);
+              resetAutoHideTimer();
+            }}
+            className={`min-h-[44px] min-w-[56px] flex items-center justify-center cursor-pointer transition-opacity duration-700 focus:outline-hidden focus:ring-2 focus:ring-[var(--focus-ring)] ${
+              handleFaded ? 'opacity-25 hover:opacity-100 focus:opacity-100 active:opacity-100' : 'opacity-60'
+            }`}
+            aria-label={t('showTools')}
+            title={t('showTools')}
+          >
+            <span className="w-14 h-7 rounded-full bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center shadow-md">
+              <ChevronDown className="w-4 h-4" />
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* One-time Immersive Hint Pill (A7) */}
+      {showImmersiveHint && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-14 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] px-4 py-2 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] text-xs font-tajawal text-center shadow-md pointer-events-none transition-opacity duration-300 animate-in fade-in"
+          dir={isRTL ? 'rtl' : 'ltr'}
+        >
+          {t('readingModeHint')}
+        </div>
+      )}
+
       {/* 
         ========================================================================
         CALM FLOATING CONTROLS TOOLBAR
         - Minimal, unobtrusive, peaceful
         ========================================================================
       */}
-      <div className="w-full max-w-full mx-auto px-0 sm:px-2 py-0">
+      <div className={`w-full max-w-full mx-auto px-0 sm:px-2 py-0 ${quranFocusMode ? 'relative' : ''}`}>
         
         <div
-          className={`sticky z-30 mb-2 transition-all duration-300 w-full max-w-full ${
-            showUI ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4 pointer-events-none'
+          className={`w-full max-w-full transition-all duration-300 ${
+            quranFocusMode
+              ? showUI
+                ? 'absolute top-0 inset-x-0 z-30 px-2 pt-2 opacity-100 translate-y-0 pointer-events-auto'
+                : 'hidden opacity-0 -translate-y-4 pointer-events-none h-0 max-h-0 overflow-hidden mb-0'
+              : showUI
+                ? 'sticky z-30 mb-2 opacity-100 translate-y-0 pointer-events-auto'
+                : 'hidden opacity-0 -translate-y-4 pointer-events-none h-0 max-h-0 overflow-hidden mb-0'
           }`}
           style={{
-            top: quranFocusMode ? 0 : 'var(--app-header-h, 4rem)',
+            top: quranFocusMode ? 'env(safe-area-inset-top, 0px)' : 'var(--app-header-h, 4rem)',
           }}
+          aria-hidden={!showUI}
+          inert={!showUI ? true : undefined}
+          onMouseMove={resetAutoHideTimer}
+          onTouchStart={resetAutoHideTimer}
+          onClick={resetAutoHideTimer}
+          onKeyDown={resetAutoHideTimer}
         >
-          {/* Outer Toolbar Row: One simple fixed row, no scrolling */}
+          {/* Outer Toolbar Row: Solid theme surface overlaying the page without pushing content down */}
           <div
             ref={moreMenuRef}
-            className="w-full max-w-full flex items-center justify-between gap-1 sm:gap-1.5 bg-[#FFFDF5]/95 dark:bg-[#0F1A30]/95 backdrop-blur-md border border-[#c5a059]/40 rounded-2xl p-1 sm:p-1.5 shadow-sm text-stone-900 dark:text-stone-100 relative"
+            className="w-full max-w-full flex items-center justify-between gap-1 sm:gap-1.5 bg-[var(--toolbar-bg)] border border-[var(--toolbar-border)] rounded-2xl p-1 sm:p-1.5 shadow-md text-[var(--text)] relative"
             dir={isRTL ? 'rtl' : 'ltr'}
           >
             {/* 1. Page Jumper Input with Stacked Label */}
@@ -1228,6 +1747,14 @@ export const QuranScreen: React.FC = () => {
                   placeholder={String(currentPage)}
                   value={jumpPageInput}
                   onChange={(e) => setJumpPageInput(e.target.value)}
+                  onFocus={() => {
+                    isPageInputFocusedRef.current = true;
+                    if (autoHideTimerRef.current) clearTimeout(autoHideTimerRef.current);
+                  }}
+                  onBlur={() => {
+                    isPageInputFocusedRef.current = false;
+                    resetAutoHideTimer();
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && jumpPageInput) {
                       const p = parseInt(jumpPageInput, 10);
@@ -1235,13 +1762,13 @@ export const QuranScreen: React.FC = () => {
                       setJumpPageInput('');
                     }
                   }}
-                  className="w-11 sm:w-13 min-h-[44px] px-1 py-1 text-center text-xs font-mono font-bold rounded-xl bg-[#FAF6EE] dark:bg-[#15223E] border border-[#c5a059]/50 dark:border-[#1E2D4A] text-stone-900 dark:text-[#F1F5F9] focus:outline-hidden focus:ring-1 focus:ring-[#b8860b]"
+                  className="w-11 sm:w-13 min-h-[44px] px-1 py-1 text-center text-xs font-mono font-bold rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] focus:outline-hidden focus:ring-1 focus:ring-[var(--focus-ring)]"
                   title={lang === 'ar' ? 'رقم الصفحة + Enter' : 'Page number + Enter'}
                   aria-label={t('quranPageLabel')}
                 />
-                <span className="text-[10px] font-medium text-stone-600 dark:text-stone-300 hidden md:inline">/ 604</span>
+                <span className="text-[10px] font-medium text-[var(--text-muted)] hidden md:inline">/ 604</span>
               </div>
-              <span className="text-[10px] min-[380px]:text-[11px] leading-tight font-medium text-center whitespace-nowrap text-stone-600 dark:text-stone-400">
+              <span className="text-[10px] min-[380px]:text-[11px] leading-tight font-medium text-center whitespace-nowrap text-[var(--text-muted)]">
                 {t('quranPageLabel')}
               </span>
             </div>
@@ -1250,12 +1777,12 @@ export const QuranScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowIndexModal(true)}
-              className="flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[48px] px-1.5 py-1 rounded-xl bg-[#F0E8D2] dark:bg-[#15223E] hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A] text-stone-900 dark:text-stone-100 transition-colors cursor-pointer shrink-0"
+              className="flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[48px] px-1.5 py-1 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] text-[var(--text)] transition-colors cursor-pointer shrink-0"
               title={t('quranIndexLabel')}
               aria-label={t('quranIndexLabel')}
             >
-              <BookOpen className="w-4 h-4 text-[#8b651a] dark:text-[#D8BD7B] shrink-0" />
-              <span className="text-[10px] min-[380px]:text-[11px] leading-tight font-medium text-center whitespace-nowrap text-stone-700 dark:text-stone-300">
+              <BookOpen className="w-4 h-4 text-[var(--accent-fg)] shrink-0" />
+              <span className="text-[10px] min-[380px]:text-[11px] leading-tight font-medium text-center whitespace-nowrap text-[var(--text-muted)]">
                 {t('quranIndexLabel')}
               </span>
             </button>
@@ -1267,19 +1794,19 @@ export const QuranScreen: React.FC = () => {
               aria-pressed={isBookmarked}
               className={`flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[48px] px-1.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
                 isBookmarked
-                  ? 'bg-[#b8860b] text-white shadow-xs'
-                  : 'bg-[#F0E8D2] dark:bg-[#15223E] hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A] text-stone-900 dark:text-stone-100'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                  : 'bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] text-[var(--text)]'
               }`}
               title={isBookmarked ? (lang === 'ar' ? 'العلامة محفوظة' : 'Bookmarked') : t('quranBookmarkLabel')}
               aria-label={t('quranBookmarkLabel')}
             >
               {isBookmarked ? (
-                <BookmarkCheck className="w-4 h-4 fill-white text-white shrink-0" />
+                <BookmarkCheck className="w-4 h-4 fill-current shrink-0" />
               ) : (
-                <Bookmark className="w-4 h-4 text-[#8b651a] dark:text-[#D8BD7B] shrink-0" />
+                <Bookmark className="w-4 h-4 text-[var(--accent-fg)] shrink-0" />
               )}
               <span className={`text-[10px] min-[380px]:text-[11px] leading-tight font-medium text-center whitespace-nowrap ${
-                isBookmarked ? 'text-white' : 'text-stone-700 dark:text-stone-300'
+                isBookmarked ? 'text-[var(--on-primary)]' : 'text-[var(--text-muted)]'
               }`}>
                 {t('quranBookmarkLabel')}
               </span>
@@ -1292,40 +1819,42 @@ export const QuranScreen: React.FC = () => {
               aria-pressed={viewMode === 'text' || viewMode === 'arabic'}
               className={`flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[48px] px-1.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
                 viewMode === 'text' || viewMode === 'arabic'
-                  ? 'bg-[#c5a059] text-white shadow-xs'
-                  : 'bg-[#F0E8D2] dark:bg-[#15223E] text-stone-800 dark:text-stone-200 hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                  : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-soft)]'
               }`}
               title={t('quranTajweedLabel')}
               aria-label={t('quranTajweedLabel')}
             >
               <Palette className="w-4 h-4 shrink-0" />
               <span className={`text-[10px] min-[380px]:text-[11px] leading-tight font-medium text-center whitespace-nowrap ${
-                viewMode === 'text' || viewMode === 'arabic' ? 'text-white' : 'text-stone-700 dark:text-stone-300'
+                viewMode === 'text' || viewMode === 'arabic' ? 'text-[var(--on-primary)]' : 'text-[var(--text-muted)]'
               }`}>
                 {t('quranTajweedLabel')}
               </span>
             </button>
 
             {/* 5. View Mode: Scanned Mushaf Image Mode */}
-            <button
-              type="button"
-              onClick={() => setViewMode('image')}
-              aria-pressed={viewMode === 'image'}
-              className={`flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[48px] px-1.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-                viewMode === 'image'
-                  ? 'bg-[#c5a059] text-white shadow-xs'
-                  : 'bg-[#F0E8D2] dark:bg-[#15223E] text-stone-800 dark:text-stone-200 hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A]'
-              }`}
-              title={t('quranImageLabel')}
-              aria-label={t('quranImageLabel')}
-            >
-              <ImageIcon className="w-4 h-4 shrink-0" />
-              <span className={`text-[10px] min-[380px]:text-[11px] leading-tight font-medium text-center whitespace-nowrap ${
-                viewMode === 'image' ? 'text-white' : 'text-stone-700 dark:text-stone-300'
-              }`}>
-                {t('quranImageLabel')}
-              </span>
-            </button>
+            {ENABLE_SCANNED_IMAGE_MODE && (
+              <button
+                type="button"
+                onClick={() => setViewMode('image')}
+                aria-pressed={viewMode === 'image'}
+                className={`flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[48px] px-1.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
+                  viewMode === 'image'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                    : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-soft)]'
+                }`}
+                title={t('quranImageLabel')}
+                aria-label={t('quranImageLabel')}
+              >
+                <ImageIcon className="w-4 h-4 shrink-0" />
+                <span className={`text-[10px] min-[380px]:text-[11px] leading-tight font-medium text-center whitespace-nowrap ${
+                  viewMode === 'image' ? 'text-[var(--on-primary)]' : 'text-[var(--text-muted)]'
+                }`}>
+                  {t('quranImageLabel')}
+                </span>
+              </button>
+            )}
 
             {/* 6. More (المزيد) Menu Button */}
             <button
@@ -1335,15 +1864,15 @@ export const QuranScreen: React.FC = () => {
               aria-haspopup="true"
               className={`flex flex-col items-center justify-center gap-0.5 min-w-[44px] min-h-[48px] px-1.5 py-1 rounded-xl transition-all cursor-pointer shrink-0 ${
                 showMoreMenu
-                  ? 'bg-[#b8860b] text-white shadow-xs'
-                  : 'bg-[#F0E8D2] dark:bg-[#15223E] hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A] text-stone-900 dark:text-stone-100'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                  : 'bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] text-[var(--text)]'
               }`}
               title={t('quranMoreLabel')}
               aria-label={t('quranMoreLabel')}
             >
-              <MoreHorizontal className={`w-4 h-4 shrink-0 ${showMoreMenu ? 'text-white' : 'text-[#8b651a] dark:text-[#D8BD7B]'}`} />
+              <MoreHorizontal className={`w-4 h-4 shrink-0 ${showMoreMenu ? 'text-[var(--on-primary)]' : 'text-[var(--accent-fg)]'}`} />
               <span className={`text-[10px] min-[380px]:text-[11px] leading-tight font-medium text-center whitespace-nowrap ${
-                showMoreMenu ? 'text-white' : 'text-stone-700 dark:text-stone-300'
+                showMoreMenu ? 'text-[var(--on-primary)]' : 'text-[var(--text-muted)]'
               }`}>
                 {t('quranMoreLabel')}
               </span>
@@ -1352,13 +1881,13 @@ export const QuranScreen: React.FC = () => {
             {/* More Menu Dropdown Popover */}
             {showMoreMenu && (
               <div
-                className="absolute top-full mt-2 end-0 z-40 w-72 max-w-[calc(100vw-1.5rem)] bg-[#FFFDF5] dark:bg-[#0F1A30] border border-[#c5a059]/40 rounded-2xl p-3 shadow-xl space-y-3 font-tajawal text-stone-900 dark:text-stone-100 animate-in fade-in slide-in-from-top-1 duration-150"
+                className="absolute top-full mt-2 end-0 z-40 w-72 max-w-[calc(100vw-1.5rem)] bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 shadow-md space-y-3 font-tajawal text-[var(--text)] animate-in fade-in slide-in-from-top-1 duration-150"
                 role="menu"
                 aria-label={t('quranMoreLabel')}
               >
                 {/* Reading Views Section */}
                 <div className="space-y-1.5">
-                  <div className="text-[11px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-wider px-1">
+                  <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider px-1">
                     {lang === 'ar' ? 'طريقة القراءة' : 'Reading Mode'}
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
@@ -1370,8 +1899,8 @@ export const QuranScreen: React.FC = () => {
                       }}
                       className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
                         viewMode === 'text' || viewMode === 'arabic'
-                          ? 'bg-[#c5a059] text-white'
-                          : 'bg-[#FAF6EE] dark:bg-[#15223E] hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A] text-stone-800 dark:text-stone-200'
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                          : 'bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] text-[var(--text)]'
                       }`}
                       aria-label={t('quranTajweedLabel')}
                     >
@@ -1379,22 +1908,24 @@ export const QuranScreen: React.FC = () => {
                       <span className="text-[10px]">{t('quranTajweedLabel')}</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setViewMode('image');
-                        setShowMoreMenu(false);
-                      }}
-                      className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-                        viewMode === 'image'
-                          ? 'bg-[#c5a059] text-white'
-                          : 'bg-[#FAF6EE] dark:bg-[#15223E] hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A] text-stone-800 dark:text-stone-200'
-                      }`}
-                      aria-label={t('quranImageLabel')}
-                    >
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      <span className="text-[10px]">{t('quranImageLabel')}</span>
-                    </button>
+                    {ENABLE_SCANNED_IMAGE_MODE && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewMode('image');
+                          setShowMoreMenu(false);
+                        }}
+                        className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                          viewMode === 'image'
+                            ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                            : 'bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] text-[var(--text)]'
+                        }`}
+                        aria-label={t('quranImageLabel')}
+                      >
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        <span className="text-[10px]">{t('quranImageLabel')}</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -1404,8 +1935,8 @@ export const QuranScreen: React.FC = () => {
                       }}
                       className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
                         viewMode === 'english'
-                          ? 'bg-[#0f2922] text-[#d4af37] border border-[#d4af37]/60'
-                          : 'bg-[#FAF6EE] dark:bg-[#15223E] hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A] text-stone-800 dark:text-stone-200'
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                          : 'bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] text-[var(--text)]'
                       }`}
                       aria-label={t('quranTranslationLabel')}
                     >
@@ -1417,30 +1948,30 @@ export const QuranScreen: React.FC = () => {
 
                 {/* Font Size Adjusters (In Text / Arabic Mode) */}
                 {(viewMode === 'text' || viewMode === 'arabic') && (
-                  <div className="pt-2 border-t border-[#c5a059]/20 space-y-1.5">
+                  <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
                     <div className="flex items-center justify-between px-1">
-                      <span className="text-xs font-medium text-stone-700 dark:text-stone-300">
+                      <span className="text-xs font-medium text-[var(--text-muted)]">
                         {t('quranFontSizeLabel')}
                       </span>
-                      <div className="flex items-center bg-[#FAF6EE] dark:bg-[#15223E] rounded-xl p-0.5 border border-[#c5a059]/30">
+                      <div className="flex items-center bg-[var(--surface-2)] rounded-xl p-0.5 border border-[var(--border)]">
                         <button
                           type="button"
                           disabled={fontSizeLevel <= 1}
                           onClick={() => setFontSizeLevel((prev) => Math.max(1, prev - 1))}
-                          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-xs font-bold text-stone-800 dark:text-stone-200 disabled:opacity-30 hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A] rounded-lg cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-xs font-bold text-[var(--text)] disabled:opacity-30 hover:bg-[var(--surface-soft)] rounded-lg cursor-pointer"
                           title={lang === 'ar' ? 'تصغير الخط' : 'Decrease Font Size'}
                           aria-label={lang === 'ar' ? 'تصغير الخط' : 'Decrease Font Size'}
                         >
                           A-
                         </button>
-                        <span className="text-[11px] font-mono px-2 font-bold text-[#845b16] dark:text-[#D8BD7B]">
+                        <span className="text-[11px] font-mono px-2 font-bold text-[var(--accent-fg)]">
                           {fontSizeLevel}
                         </span>
                         <button
                           type="button"
                           disabled={fontSizeLevel >= 4}
                           onClick={() => setFontSizeLevel((prev) => Math.min(4, prev + 1))}
-                          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-xs font-bold text-stone-800 dark:text-stone-200 disabled:opacity-30 hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A] rounded-lg cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-xs font-bold text-[var(--text)] disabled:opacity-30 hover:bg-[var(--surface-soft)] rounded-lg cursor-pointer"
                           title={lang === 'ar' ? 'تكبير الخط' : 'Increase Font Size'}
                           aria-label={lang === 'ar' ? 'تكبير الخط' : 'Increase Font Size'}
                         >
@@ -1452,22 +1983,22 @@ export const QuranScreen: React.FC = () => {
                 )}
 
                 {/* Sound Effect Toggle */}
-                <div className="pt-2 border-t border-[#c5a059]/20">
+                <div className="pt-2 border-t border-[var(--border-subtle)]">
                   <button
                     type="button"
                     onClick={toggleSound}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#FAF6EE] dark:bg-[#15223E] hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A] flex items-center justify-between text-xs font-bold transition-colors cursor-pointer"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] flex items-center justify-between text-xs font-bold transition-colors cursor-pointer"
                     aria-label={t('quranSoundLabel')}
                   >
-                    <div className="flex items-center gap-2 text-stone-800 dark:text-stone-200">
+                    <div className="flex items-center gap-2 text-[var(--text)]">
                       {isSoundEnabled ? (
-                        <Volume2 className="w-4 h-4 text-[#8b651a] dark:text-[#D8BD7B]" />
+                        <Volume2 className="w-4 h-4 text-[var(--accent-fg)]" />
                       ) : (
-                        <VolumeX className="w-4 h-4 text-stone-400" />
+                        <VolumeX className="w-4 h-4 text-[var(--text-muted)]" />
                       )}
                       <span>{t('quranSoundLabel')}</span>
                     </div>
-                    <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                    <span className="text-[11px] text-[var(--text-muted)]">
                       {isSoundEnabled
                         ? (lang === 'ar' ? 'مفعل' : 'On')
                         : (lang === 'ar' ? 'مكتوم' : 'Muted')}
@@ -1476,18 +2007,119 @@ export const QuranScreen: React.FC = () => {
                 </div>
 
                 {/* Tajweed Help Guide */}
-                <div className="pt-1 border-t border-[#c5a059]/20">
+                <div className="pt-1 border-t border-[var(--border-subtle)]">
                   <button
                     type="button"
                     onClick={() => {
                       setShowTajweedModal(true);
                       setShowMoreMenu(false);
                     }}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#FAF6EE] dark:bg-[#15223E] hover:bg-[#E8DDBF] dark:hover:bg-[#1E2D4A] flex items-center gap-2 text-xs font-bold text-stone-800 dark:text-stone-200 transition-colors cursor-pointer"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] flex items-center gap-2 text-xs font-bold text-[var(--text)] transition-colors cursor-pointer"
                     aria-label={t('quranHelpLabel')}
                   >
-                    <HelpCircle className="w-4 h-4 text-[#8b651a] dark:text-[#D8BD7B]" />
+                    <HelpCircle className="w-4 h-4 text-[var(--accent-fg)]" />
                     <span>{t('quranHelpLabel')}</span>
+                  </button>
+                </div>
+
+                {/* Auto Reading Mode Toggle (A6) */}
+                <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between px-1">
+                  <span className="text-xs font-bold text-[var(--text)]">
+                    {t('autoReadingMode')}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={immersiveSetting === 'on'}
+                    onClick={() => {
+                      const next = immersiveSetting === 'on' ? 'off' : 'on';
+                      setImmersiveSetting(next);
+                      localStorage.setItem(STORAGE_KEY_IMMERSIVE, next);
+                    }}
+                    className={`min-h-[44px] min-w-[52px] px-2.5 py-1 rounded-xl text-xs font-bold flex items-center justify-center transition-colors cursor-pointer ${
+                      immersiveSetting === 'on'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                        : 'bg-[var(--surface-2)] text-[var(--text-muted)]'
+                    }`}
+                    aria-label={t('autoReadingMode')}
+                  >
+                    {immersiveSetting === 'on'
+                      ? (lang === 'ar' ? 'مفعل' : 'On')
+                      : (lang === 'ar' ? 'معطل' : 'Off')}
+                  </button>
+                </div>
+
+                {/* Hide Tools Now Button (A6) */}
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuranFocusMode(true);
+                      setShowMoreMenu(false);
+                    }}
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] flex items-center gap-2 text-xs font-bold text-[var(--text)] transition-colors cursor-pointer"
+                    aria-label={t('hideToolsNow')}
+                  >
+                    <EyeOff className="w-4 h-4 text-[var(--accent-fg)]" />
+                    <span>{t('hideToolsNow')}</span>
+                  </button>
+                </div>
+
+                {/* Page-Turn Animation Mode (B4) */}
+                <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
+                  <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider px-1">
+                    {t('pageTurnAnimation')}
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {(['auto', 'full', 'simple', 'none'] as FlipModeSetting[]).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          setFlipModeSetting(mode);
+                          localStorage.setItem(STORAGE_KEY_FLIP_MODE, mode);
+                        }}
+                        className={`min-h-[44px] py-1 px-1 rounded-xl text-[11px] font-bold flex items-center justify-center transition-colors cursor-pointer ${
+                          flipModeSetting === mode
+                            ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                            : 'bg-[var(--surface-2)] text-[var(--text-muted)] hover:bg-[var(--surface-soft)]'
+                        }`}
+                        aria-pressed={flipModeSetting === mode}
+                        aria-label={
+                          mode === 'auto'
+                            ? t('animAuto')
+                            : mode === 'full'
+                            ? t('animFull')
+                            : mode === 'simple'
+                            ? t('animSimple')
+                            : t('animNone')
+                        }
+                      >
+                        {mode === 'auto'
+                          ? t('animAuto')
+                          : mode === 'full'
+                          ? t('animFull')
+                          : mode === 'simple'
+                          ? t('animSimple')
+                          : t('animNone')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Performance Test (C1) */}
+                <div className="pt-1 border-t border-[var(--border-subtle)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPerfModal(true);
+                      setShowMoreMenu(false);
+                    }}
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-soft)] flex items-center gap-2 text-xs font-bold text-[var(--text)] transition-colors cursor-pointer"
+                    aria-label={t('performanceTest')}
+                  >
+                    <Gauge className="w-4 h-4 text-[var(--accent-fg)]" />
+                    <span>{t('performanceTest')}</span>
                   </button>
                 </div>
               </div>
@@ -1520,21 +2152,30 @@ export const QuranScreen: React.FC = () => {
           turnState ? (
             <div className="w-full max-w-4xl mx-auto quran-flip-stage overflow-hidden">
               {/* Underlying Base Page (Stationary) */}
-              <div
-                className={`quran-page-underlying ${
-                  turnState.direction === 'next' ? 'animate-quran-reveal' : 'animate-quran-cover'
-                }`}
-              >
+              <div className="quran-page-underlying">
                 {renderSingleImagePage(
                   turnState.direction === 'next' ? turnState.targetPage : currentPage,
                   false
                 )}
+                {/* Static gradient overlay div animating opacity only */}
+                <div
+                  className={`absolute inset-0 pointer-events-none bg-stone-900/35 z-10 ${
+                    turnState.direction === 'next' ? 'animate-quran-reveal' : 'animate-quran-cover'
+                  }`}
+                  aria-hidden="true"
+                />
               </div>
 
-              {/* Turning Sheet (3D Rotates around RTL spine) */}
+              {/* Turning Sheet (3D Rotates around RTL spine or Slide+Fade) */}
               <div
-                className={`quran-turning-sheet ${
-                  turnState.direction === 'next' ? 'animate-quran-flip-forward' : 'animate-quran-flip-backward'
+                className={`quran-turning-sheet is-animating ${
+                  turnState.mode === 'simple'
+                    ? turnState.direction === 'next'
+                      ? 'animate-quran-simple-next'
+                      : 'animate-quran-simple-prev'
+                    : turnState.direction === 'next'
+                    ? 'animate-quran-flip-forward'
+                    : 'animate-quran-flip-backward'
                 }`}
               >
                 <div className="quran-sheet-front">
@@ -1543,9 +2184,11 @@ export const QuranScreen: React.FC = () => {
                     false
                   )}
                 </div>
-                <div className="quran-sheet-back">
-                  <MushafImagePaperBack />
-                </div>
+                {turnState.mode !== 'simple' && (
+                  <div className="quran-sheet-back">
+                    <MushafImagePaperBack />
+                  </div>
+                )}
               </div>
             </div>
           ) : (
@@ -1566,22 +2209,31 @@ export const QuranScreen: React.FC = () => {
               {turnState ? (
                 <div className="w-full quran-flip-stage overflow-hidden">
                   {/* Underlying Base Page (Stationary) */}
-                  <div
-                    className={`quran-page-underlying ${
-                      turnState.direction === 'next' ? 'animate-quran-reveal' : 'animate-quran-cover'
-                    }`}
-                  >
+                  <div className="quran-page-underlying">
                     {renderSingleTextPage(
                       turnState.direction === 'next' ? turnState.targetPage : currentPage,
                       turnState.direction === 'next' ? turnState.targetVerses : pageVerses,
                       false
                     )}
+                    {/* Static gradient overlay div animating opacity only */}
+                    <div
+                      className={`absolute inset-0 pointer-events-none bg-stone-900/35 z-10 ${
+                        turnState.direction === 'next' ? 'animate-quran-reveal' : 'animate-quran-cover'
+                      }`}
+                      aria-hidden="true"
+                    />
                   </div>
 
-                  {/* Turning Sheet (3D Rotates around RTL spine) */}
+                  {/* Turning Sheet (3D Rotates around RTL spine or Slide+Fade) */}
                   <div
-                    className={`quran-turning-sheet ${
-                      turnState.direction === 'next' ? 'animate-quran-flip-forward' : 'animate-quran-flip-backward'
+                    className={`quran-turning-sheet is-animating ${
+                      turnState.mode === 'simple'
+                        ? turnState.direction === 'next'
+                          ? 'animate-quran-simple-next'
+                          : 'animate-quran-simple-prev'
+                        : turnState.direction === 'next'
+                        ? 'animate-quran-flip-forward'
+                        : 'animate-quran-flip-backward'
                     }`}
                   >
                     <div className="quran-sheet-front">
@@ -1591,9 +2243,11 @@ export const QuranScreen: React.FC = () => {
                         false
                       )}
                     </div>
-                    <div className="quran-sheet-back">
-                      <MushafPaperBack />
-                    </div>
+                    {turnState.mode !== 'simple' && (
+                      <div className="quran-sheet-back">
+                        <MushafPaperBack />
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -1626,13 +2280,20 @@ export const QuranScreen: React.FC = () => {
           </div>
         )}
 
-        {/* 
-          Swipe Hint & Ayah Tap Hint
-        */}
-        <div className="flex items-center justify-center gap-2 pt-2 text-stone-600 text-xs font-tajawal text-center">
-          <MoveHorizontal className="w-4 h-4 text-[#8b651a]" />
-          <span>اسحب من اليسار لليمين (→) للتالي • انقر على أي آية لعرض معناها وتفسيرها</span>
-        </div>
+        {/* Dedicated Reserved Strip for Page Counter in Reading Mode (never overlaps Quran text) */}
+        {quranFocusMode ? (
+          <div className="w-full h-6 flex items-center justify-center py-1 mt-1 text-center select-none" aria-hidden="true">
+            <span className="text-[11px] font-mono px-3 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] shadow-2xs">
+              {currentPage} / 604
+            </span>
+          </div>
+        ) : (
+          /* Swipe Hint & Ayah Tap Hint */
+          <div className="flex items-center justify-center gap-2 pt-2 text-[var(--text-muted)] text-xs font-tajawal text-center">
+            <MoveHorizontal className="w-4 h-4 text-[var(--accent-fg)]" />
+            <span>اسحب من اليسار لليمين (→) للتالي • انقر على أي آية لعرض معناها وتفسيرها</span>
+          </div>
+        )}
       </div>
 
       {/* 
@@ -1641,22 +2302,30 @@ export const QuranScreen: React.FC = () => {
         ========================================================================
       */}
       {showStudyPanel && selectedVerse && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex flex-col justify-end p-0">
-          <div className="w-full animate-in slide-in-from-bottom duration-200">
-            <QuranStudyPanel
-              verse={selectedVerse}
-              versesOnPage={pageVerses}
-              activeTab={activeStudyTab}
-              onTabChange={setActiveStudyTab}
-              onSelectVerse={handleSelectAyah}
-              onClose={() => {
-                setShowStudyPanel(false);
-                setSelectedVerseKey(null);
-              }}
-              isMobileModal={true}
-            />
-          </div>
-        </div>
+        <ModalShell
+          open={showStudyPanel && !!selectedVerse}
+          onClose={() => {
+            setShowStudyPanel(false);
+            setSelectedVerseKey(null);
+          }}
+          variant="sheet"
+          maxWidthClass="max-w-lg"
+          hideHeader={true}
+          bodyClassName="p-0"
+        >
+          <QuranStudyPanel
+            verse={selectedVerse}
+            versesOnPage={pageVerses}
+            activeTab={activeStudyTab}
+            onTabChange={setActiveStudyTab}
+            onSelectVerse={handleSelectAyah}
+            onClose={() => {
+              setShowStudyPanel(false);
+              setSelectedVerseKey(null);
+            }}
+            isMobileModal={true}
+          />
+        </ModalShell>
       )}
 
       {/* 
@@ -1665,104 +2334,96 @@ export const QuranScreen: React.FC = () => {
         ========================================================================
       */}
       {showTajweedModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-[#FFFDF5] w-full max-w-lg rounded-3xl border-2 border-[#c5a059] shadow-2xl overflow-hidden text-stone-900 max-h-[90vh] flex flex-col">
-            
-            <div className="p-4 bg-[#FAF4E2] border-b border-[#c5a059]/40 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Palette className="w-5 h-5 text-[#845b16]" />
-                <h3 className="font-amiri font-bold text-xl text-stone-950">
-                  دليل اصطلاحات ألوان المصحف المجوّد
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowTajweedModal(false)}
-                className="p-1.5 rounded-xl hover:bg-black/10 text-stone-600 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <ModalShell
+          open={showTajweedModal}
+          onClose={() => setShowTajweedModal(false)}
+          variant="center"
+          maxWidthClass="max-w-lg"
+          dir="rtl"
+          title={
+            <div className="flex items-center gap-2">
+              <Palette className="w-5 h-5 text-[var(--accent-fg)]" />
+              <span className="font-amiri font-bold text-xl text-[var(--text)]">
+                دليل اصطلاحات ألوان المصحف المجوّد
+              </span>
             </div>
-
-            <div className="p-4 overflow-y-auto space-y-3 text-sm font-tajawal scrollbar-thin">
-              <div className="p-3 rounded-2xl bg-red-50/80 border border-red-200 flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
-                  مد
-                </span>
-                <div>
-                  <h4 className="font-bold text-red-900 text-base">درجات اللون الأحمر: المدود</h4>
-                  <ul className="text-xs text-red-800 space-y-1 mt-1 leading-relaxed">
-                    <li>• <strong>الأحمر القاني:</strong> المد اللازم (٦ حركات) مثل: (الضَّالِّينَ).</li>
-                    <li>• <strong>الأحمر الصريح:</strong> المد الواجب المتصل والمنفصل (٤ أو ٥ حركات).</li>
-                    <li>• <strong>البرتقالي المحمر:</strong> المد العارض للسكون والمد الجائز.</li>
-                    <li>• <strong>الكموني / الفاتح:</strong> المد الطبيعي (حركتان).</li>
-                  </ul>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
-                  غن
-                </span>
-                <div>
-                  <h4 className="font-bold text-emerald-900 text-base">درجات اللون الأخضر: الغنة والإخفاء</h4>
-                  <ul className="text-xs text-emerald-800 space-y-1 mt-1 leading-relaxed">
-                    <li>• <strong>الأخضر الزمردي:</strong> النون والميم المشددتان.</li>
-                    <li>• <strong>الأخضر المتوسط:</strong> الإخفاء الحقيقي والإخفاء الشفوي.</li>
-                    <li>• <strong>الأخضر التركوازي:</strong> الإدغام بغنة في حروف (ينمو).</li>
-                  </ul>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-blue-50/80 border border-blue-200 flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
-                  قل
-                </span>
-                <div>
-                  <h4 className="font-bold text-blue-900 text-base">اللون الأزرق: القلقلة والتفخيم</h4>
-                  <p className="text-xs text-blue-800 leading-relaxed mt-1">
-                    حروف القلقلة (ق، ط، ب، ج، د) مجموعة في (قُطْبُ جَدّ) عند السكون أو الوقف.
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-purple-50/80 border border-purple-200 flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
-                  قلب
-                </span>
-                <div>
-                  <h4 className="font-bold text-purple-900 text-base">اللون البنفسجي: الإقلاب</h4>
-                  <p className="text-xs text-purple-800 leading-relaxed mt-1">
-                    قلب النون الساكنة أو التنوين ميماً مخفاة بغنة عند ملاقاة الباء.
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-stone-100 border border-stone-300 flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-stone-400 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
-                  صل
-                </span>
-                <div>
-                  <h4 className="font-bold text-stone-900 text-base">اللون الرمادي: ما لا يُلفظ</h4>
-                  <p className="text-xs text-stone-700 leading-relaxed mt-1">
-                    همزة الوصل الساقطة وصلاً، اللام الشمسية المدغمة، والحروف المدغمة كلياً.
-                  </p>
-                </div>
-              </div>
+          }
+          bodyClassName="p-4 space-y-3 text-sm font-tajawal bg-[var(--surface)]"
+          footer={
+            <button
+              type="button"
+              onClick={() => setShowTajweedModal(false)}
+              className="w-full py-2.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold rounded-xl text-xs cursor-pointer shadow-xs"
+            >
+              فهمت الأحكام، العودة للقراءة
+            </button>
+          }
+        >
+          <div className="p-3 rounded-2xl bg-red-50/80 border border-red-200 flex items-start gap-3">
+            <span className="w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
+              مد
+            </span>
+            <div>
+              <h4 className="font-bold text-red-900 text-base">درجات اللون الأحمر: المدود</h4>
+              <ul className="text-xs text-red-800 space-y-1 mt-1 leading-relaxed">
+                <li>• <strong>الأحمر القاني:</strong> المد اللازم (٦ حركات) مثل: (الضَّالِّينَ).</li>
+                <li>• <strong>الأحمر الصريح:</strong> المد الواجب المتصل والمنفصل (٤ أو ٥ حركات).</li>
+                <li>• <strong>البرتقالي المحمر:</strong> المد العارض للسكون والمد الجائز.</li>
+                <li>• <strong>الكموني / الفاتح:</strong> المد الطبيعي (حركتان).</li>
+              </ul>
             </div>
-
-            <div className="p-3.5 bg-[#FAF4E2] border-t border-[#c5a059]/40 text-center">
-              <button
-                type="button"
-                onClick={() => setShowTajweedModal(false)}
-                className="w-full py-2.5 bg-[#b8860b] hover:bg-[#a6790a] text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs"
-              >
-                فهمت الأحكام، العودة للقراءة
-              </button>
-            </div>
-
           </div>
-        </div>
+
+          <div className="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex items-start gap-3">
+            <span className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
+              غن
+            </span>
+            <div>
+              <h4 className="font-bold text-emerald-900 text-base">درجات اللون الأخضر: الغنة والإخفاء</h4>
+              <ul className="text-xs text-emerald-800 space-y-1 mt-1 leading-relaxed">
+                <li>• <strong>الأخضر الزمردي:</strong> النون والميم المشددتان.</li>
+                <li>• <strong>الأخضر المتوسط:</strong> الإخفاء الحقيقي والإخفاء الشفوي.</li>
+                <li>• <strong>الأخضر التركوازي:</strong> الإدغام بغنة في حروف (ينمو).</li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-blue-50/80 border border-blue-200 flex items-start gap-3">
+            <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
+              قل
+            </span>
+            <div>
+              <h4 className="font-bold text-blue-900 text-base">اللون الأزرق: القلقلة والتفخيم</h4>
+              <p className="text-xs text-blue-800 leading-relaxed mt-1">
+                حروف القلقلة (ق، ط، ب، ج، د) مجموعة في (قُطْبُ جَدّ) عند السكون أو الوقف.
+              </p>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-purple-50/80 border border-purple-200 flex items-start gap-3">
+            <span className="w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
+              قلب
+            </span>
+            <div>
+              <h4 className="font-bold text-purple-900 text-base">اللون البنفسجي: الإقلاب</h4>
+              <p className="text-xs text-purple-800 leading-relaxed mt-1">
+                قلب النون الساكنة أو التنوين ميماً مخفاة بغنة عند ملاقاة الباء.
+              </p>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-stone-100 border border-stone-300 flex items-start gap-3">
+            <span className="w-6 h-6 rounded-full bg-stone-400 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
+              صل
+            </span>
+            <div>
+              <h4 className="font-bold text-stone-900 text-base">اللون الرمادي: ما لا يُلفظ</h4>
+              <p className="text-xs text-stone-700 leading-relaxed mt-1">
+                همزة الوصل الساقطة وصلاً، اللام الشمسية المدغمة، والحروف المدغمة كلياً.
+              </p>
+            </div>
+          </div>
+        </ModalShell>
       )}
 
       {/* 
@@ -1770,18 +2431,41 @@ export const QuranScreen: React.FC = () => {
         MODAL: QURAN INDEX & COMPREHENSIVE SEARCH (فهرس المصحف والبحث بالآية والسورة والصفحة)
         ========================================================================
       */}
-      <QuranIndexModal
-        isOpen={showIndexModal}
-        onClose={() => setShowIndexModal(false)}
-        currentPage={currentPage}
-        currentSurah={currentSurah}
-        currentJuz={currentJuz}
-        completedJuz={completedJuz}
-        onSelectPage={(targetPage, targetVerseKey) => {
-          goToPage(targetPage, targetVerseKey);
-        }}
-        lang={lang}
-      />
+      <React.Suspense fallback={null}>
+        {showIndexModal && (
+          <QuranIndexModal
+            isOpen={showIndexModal}
+            onClose={() => setShowIndexModal(false)}
+            currentPage={currentPage}
+            currentSurah={currentSurah}
+            currentJuz={currentJuz}
+            completedJuz={completedJuz}
+            onSelectPage={(targetPage, targetVerseKey) => {
+              goToPage(targetPage, targetVerseKey);
+            }}
+            lang={lang}
+          />
+        )}
+      </React.Suspense>
+
+      {/* 
+        ========================================================================
+        MODAL: QURAN FLIP PERFORMANCE BENCHMARK (اختبار أداء تقليب الصفحات)
+        ========================================================================
+      */}
+      <React.Suspense fallback={null}>
+        {showPerfModal && (
+          <QuranPerformanceModal
+            open={showPerfModal}
+            onClose={() => setShowPerfModal(false)}
+            currentPage={currentPage}
+            onFlipPage={(targetPage, dir) => triggerTurn(dir, targetPage)}
+            onRestorePage={(p) => goToPage(p)}
+            effectiveMode={effectiveFlipMode}
+            modeSetting={flipModeSetting}
+          />
+        )}
+      </React.Suspense>
 
     </div>
   );
@@ -2006,3 +2690,49 @@ function renderVersesInline(
     );
   });
 }
+
+/**
+ * Memoized verses component so toolbar updates or timer ticks do not re-render
+ * or re-diff the 600+ verse tokens on the page (B3).
+ */
+interface MemoizedMushafVersesProps {
+  verses: QuranVerse[];
+  pageNumber: number;
+  fontSizeClass: string;
+  selectedVerseKey: string | null;
+  onSelectVerse: (verse: QuranVerse) => void;
+  onAyahPointerDown: (clientX: number, clientY: number) => void;
+  onAyahPointerUp: (clientX: number, clientY: number) => void;
+  isAllowedToClickAyah: () => boolean;
+  lang?: string;
+}
+
+const MemoizedMushafVerses = React.memo<MemoizedMushafVersesProps>(
+  function MemoizedMushafVerses({
+    verses,
+    pageNumber,
+    fontSizeClass,
+    selectedVerseKey,
+    onSelectVerse,
+    onAyahPointerDown,
+    onAyahPointerUp,
+    isAllowedToClickAyah,
+    lang = 'ar',
+  }) {
+    return (
+      <>
+        {renderPageVerses(
+          verses,
+          pageNumber,
+          fontSizeClass,
+          selectedVerseKey,
+          onSelectVerse,
+          onAyahPointerDown,
+          onAyahPointerUp,
+          isAllowedToClickAyah,
+          lang
+        )}
+      </>
+    );
+  }
+);

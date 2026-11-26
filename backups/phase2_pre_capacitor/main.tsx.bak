@@ -1,0 +1,24 @@
+import {createRoot} from 'react-dom/client';
+import App from './App.tsx';
+import './index.css';
+
+import { getOfflineDB } from './lib/offlineDatabase';
+
+createRoot(document.getElementById('root')!).render(<App />);
+
+// Initialize IndexedDB offline cache on startup
+if (typeof window !== 'undefined') {
+  getOfflineDB().catch(() => {});
+}
+
+// Register Service Worker for PWA and offline capability
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/sw.js')
+      .catch((err) => {
+        console.warn('ServiceWorker registration notice:', err);
+      });
+  });
+}
+

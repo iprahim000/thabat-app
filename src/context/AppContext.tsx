@@ -9,7 +9,6 @@ import {
   StreakData,
   DhikrItem,
   SavedVerse,
-  AskVerseTarget,
   DailyActivity,
   DhikrDailyHistory,
   DhikrCustomTargets,
@@ -29,6 +28,11 @@ import {
   loadAndValidateActiveDhikr,
 } from '../lib/storageValidation';
 import { queueOfflineAction } from '../lib/offlineDatabase';
+import {
+  DEFAULT_THEME,
+  applyThemeToDocument,
+  migrateStoredProfileThemeIfNeeded,
+} from '../lib/themeRegistry';
 
 interface AppContextType {
   // Navigation & History Stack
@@ -37,6 +41,7 @@ interface AppContextType {
   navigateTo: (screen: ScreenId) => void;
   goBack: () => void;
   canGoBack: boolean;
+  registerScreenBackHandler: (handler: (() => boolean) | null) => void;
 
   // Selected details
   selectedChallengeId: string | null;
@@ -115,11 +120,6 @@ interface AppContextType {
   openVerseDetail: (verseKey: string) => void;
   selectedVerseForExplain: string | null;
   openExplainSimply: (verseKey?: string) => void;
-
-  // Ask About Verse Interactive Modal
-  askVerseTarget: AskVerseTarget | null;
-  openAskVerse: (target: AskVerseTarget) => void;
-  closeAskVerse: () => void;
 
   // Reset
   resetAllData: () => void;
@@ -287,13 +287,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [currentScreen, setCurrentScreen] = useState<ScreenId>('thabati');
   const [screenHistory, setScreenHistory] = useState<ScreenId[]>([]);
   const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null);
+  const screenBackHandlerRef = useRef<(() => boolean) | null>(null);
+
+  const registerScreenBackHandler = useCallback((handler: (() => boolean) | null) => {
+    screenBackHandlerRef.current = handler;
+  }, []);
 
   // Selected verse for details and explain simply
   const [selectedVerseForDetail, setSelectedVerseForDetail] = useState<string | null>(null);
   const [selectedVerseForExplain, setSelectedVerseForExplain] = useState<string | null>(null);
 
-  // Ask About Verse Target
-  const [askVerseTarget, setAskVerseTarget] = useState<AskVerseTarget | null>(null);
 
   // Saved Verses state
   const [savedVerses, setSavedVerses] = useState<SavedVerse[]>(() => {
@@ -311,13 +314,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     email: '',
     selectedGoal: 'salah',
     language: 'ar',
-    theme: 'emerald',
+    theme: DEFAULT_THEME,
     notificationsEnabled: true,
     joinedDate: new Date().toISOString().split('T')[0],
   };
 
   // Profile
   const [profile, setProfile] = useState<UserProfile>(() => {
+    migrateStoredProfileThemeIfNeeded(STORAGE_KEY_PROFILE);
     const saved = localStorage.getItem(STORAGE_KEY_PROFILE);
     return loadAndValidateProfile(saved, defaultProfile);
   });
@@ -753,28 +757,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [activityHistory]);
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.remove('dark', 'emerald-theme', 'light');
-
-    if (profile.theme === 'dark') {
-      root.classList.add('dark');
-    } else if (profile.theme === 'emerald') {
-      root.classList.add('emerald-theme');
-    } else {
-      root.classList.add('light');
-    }
-
-    root.dataset.theme = profile.theme;
+    applyThemeToDocument(profile.theme);
     root.setAttribute('dir', profile.language === 'ar' ? 'rtl' : 'ltr');
     root.setAttribute('lang', profile.language);
   }, [profile.theme, profile.language]);
 
   // Navigation handlers
-  const navigateTo = useCallback((screen: ScreenId) => {
+  const navigateTo = useCallback((screen: ScreenId | string) => {
+    const targetScreen: ScreenId = (screen === 'assistant' ? 'thabati' : screen) as ScreenId;
     setQuranFocusMode(false);
     setCurrentScreen((curr) => {
-      if (screen === curr) return curr;
+      if (targetScreen === curr) return curr;
       setScreenHistory((prev) => [...prev, curr]);
-      return screen;
+      return targetScreen;
     });
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -782,10 +777,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const goBack = useCallback(() => {
+    if (screenBackHandlerRef.current && screenBackHandlerRef.current()) {
+      return;
+    }
     setQuranFocusMode(false);
     setScreenHistory((prev) => {
       if (prev.length > 0) {
-        const prevScreen = prev[prev.length - 1];
+        let prevScreen = prev[prev.length - 1];
+        if ((prevScreen as string) === 'assistant') prevScreen = 'thabati';
         setCurrentScreen(prevScreen);
         return prev.slice(0, prev.length - 1);
       } else {
@@ -850,13 +849,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [navigateTo]
   );
 
-  const openAskVerse = useCallback((target: AskVerseTarget) => {
-    setAskVerseTarget(target);
-  }, []);
-
-  const closeAskVerse = useCallback(() => {
-    setAskVerseTarget(null);
-  }, []);
 
   // Profile updates
   const updateProfile = useCallback((updated: Partial<UserProfile>) => {
@@ -1027,6 +1019,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         !options?.inAppOnly &&
         profile.notificationsEnabled &&
         typeof window !== 'undefined' &&
+        typeof Notification !== 'undefined' &&
         'Notification' in window &&
         Notification.permission === 'granted'
       ) {
@@ -1380,7 +1373,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showNotification(msg, 'success', { inAppOnly: true });
     }
 
-    if (typeof window !== 'undefined' && 'vibrate' in navigator) {
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(20);
       } catch {}
@@ -1441,12 +1434,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.removeItem(STORAGE_KEY_CHALLENGES);
       localStorage.removeItem(STORAGE_KEY_LAST_QURAN_PAGE);
       localStorage.removeItem(STORAGE_KEY_QURAN_BOOKMARK);
+      localStorage.removeItem('thabat_quran_bookmarks_v1');
+      localStorage.removeItem('thabat_quran_last_read_at_v1');
+      localStorage.removeItem('thabat_last_backup_v1');
+      localStorage.removeItem('thabat_restore_undo_v1');
       localStorage.removeItem(STORAGE_KEY_DHIKR_COUNT);
       localStorage.removeItem(STORAGE_KEY_ACTIVE_DHIKR);
       localStorage.removeItem(STORAGE_KEY_DHIKR_DAILY_HISTORY);
       localStorage.removeItem(STORAGE_KEY_DHIKR_CUSTOM_TARGETS);
       localStorage.removeItem(STORAGE_KEY_UNLOCKED_ACHIEVEMENTS);
       localStorage.removeItem(STORAGE_KEY_DHIKR_MIGRATION_FLAG);
+      localStorage.removeItem('thabat_hadith_qudsi_favorites_v1');
+      localStorage.removeItem('thabat_hadith_qudsi_bookmarks_v1');
+      localStorage.removeItem('thabat_hadith_qudsi_last_read_v1');
+      localStorage.removeItem('thabat_hadith_qudsi_font_size_v1');
+      localStorage.removeItem('thabat_library_font_size_v1');
+      localStorage.removeItem('thabat_library_line_height_v1');
+      localStorage.removeItem('thabat_asma_favorites_v1');
+      localStorage.removeItem('thabat_asma_bookmarks_v1');
+      localStorage.removeItem('thabat_asma_last_read_v1');
+      localStorage.removeItem('thabat_seerah_bookmarks_v1');
+      localStorage.removeItem('thabat_seerah_completed_v1');
+      localStorage.removeItem('thabat_seerah_last_chapter_v1');
+      localStorage.removeItem('thabat_fiqh_bookmarks_v1');
+      localStorage.removeItem('thabat_fiqh_completed_v1');
+      localStorage.removeItem('thabat_fiqh_last_topic_v1');
+      localStorage.removeItem('thabat_tadabbur_entries_v1');
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
         const ev = typeof Event !== 'undefined' ? new Event('thabat_data_reset') : ({ type: 'thabat_data_reset' } as any);
         window.dispatchEvent(ev as any);
@@ -1480,6 +1493,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         navigateTo,
         goBack,
         canGoBack: screenHistory.length > 0,
+        registerScreenBackHandler,
         selectedChallengeId,
         openChallengeDetail,
         profile,
@@ -1536,9 +1550,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         openVerseDetail,
         selectedVerseForExplain,
         openExplainSimply,
-        askVerseTarget,
-        openAskVerse,
-        closeAskVerse,
         resetAllData,
       }}
     >

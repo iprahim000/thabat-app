@@ -1,62 +1,67 @@
 import React, { useEffect, useState } from 'react';
-import { WifiOff, Wifi, CheckCircle2 } from 'lucide-react';
-import { useOnlineStatus } from '../lib/useOnlineStatus';
+import { WifiOff, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export const OfflineIndicator: React.FC = () => {
-  const isOnline = useOnlineStatus();
-  const { lang } = useApp();
-  const [showReconnected, setShowReconnected] = useState(false);
-  const [wasOffline, setWasOffline] = useState(false);
+  const { lang, t, currentScreen, quranFocusMode } = useApp();
+  const [isOffline, setIsOffline] = useState<boolean>(false);
+  const [isDismissed, setIsDismissed] = useState<boolean>(false);
 
   useEffect(() => {
-    if (!isOnline) {
-      setWasOffline(true);
-      setShowReconnected(false);
-    } else if (wasOffline && isOnline) {
-      setShowReconnected(true);
-      const timer = setTimeout(() => {
-        setShowReconnected(false);
-        setWasOffline(false);
-      }, 4000);
-      return () => clearTimeout(timer);
-    }
-  }, [isOnline, wasOffline]);
+    if (typeof window === 'undefined') return;
+
+    const handleOnline = () => {
+      setIsOffline(false);
+      setIsDismissed(false);
+    };
+
+    const handleOffline = () => {
+      setIsOffline(true);
+      setIsDismissed(false);
+    };
+
+    // Use window event listeners exclusively
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const isHiddenByFocus = currentScreen === 'quran' && quranFocusMode;
+  if (!isOffline || isDismissed || isHiddenByFocus) {
+    return null;
+  }
 
   const isAr = lang === 'ar';
 
-  if (showReconnected) {
-    return (
-      <aside
-        aria-label={isAr ? 'حالة الاتصال' : 'Connection status'}
-        className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-600/95 text-white text-xs font-semibold shadow-lg backdrop-blur-md animate-fade-in border border-emerald-400/40"
-        dir={isAr ? 'rtl' : 'ltr'}
-      >
-        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-200" />
-        <span>
-          {isAr
-            ? 'تمت استعادة الاتصال بالإنترنت • تم المزامنة بنجاح'
-            : 'Back Online • Data synced successfully'}
-        </span>
-      </aside>
-    );
-  }
-
-  if (isOnline) return null;
-
   return (
     <aside
-      aria-label={isAr ? 'تنبيه عدم الاتصال' : 'Offline notification'}
-      className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-600/95 text-white text-xs font-medium shadow-lg backdrop-blur-md border border-amber-400/40 animate-pulse"
+      role="status"
+      aria-live="polite"
       dir={isAr ? 'rtl' : 'ltr'}
+      className="w-full bg-[var(--warning-soft)] text-[var(--warning-soft-text)] border-b border-[var(--border)] px-3 py-1 animate-fade-in"
     >
-      <span className="w-2 h-2 rounded-full bg-amber-200 animate-ping inline-block" />
-      <WifiOff className="w-3.5 h-3.5 text-amber-100" />
-      <span>
-        {isAr
-          ? 'يعمل دون اتصال • وضع عدم الاتصال (البيانات محفوظة)'
-          : 'Offline Mode — Cached data active'}
-      </span>
+      <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 text-xs font-medium">
+        <div className="flex items-center gap-2 min-w-0 py-1">
+          <span className="w-2 h-2 rounded-full bg-[var(--warning)] shrink-0" />
+          <WifiOff className="w-4 h-4 text-[var(--warning)] shrink-0" />
+          <span className="leading-snug">
+            {t('offlineNotice')}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsDismissed(true)}
+          className="min-w-[44px] min-h-[44px] -my-1 -me-1 flex items-center justify-center rounded-lg hover:bg-[var(--surface-2)] active:scale-95 text-[var(--warning-soft-text)] transition-colors cursor-pointer shrink-0"
+          aria-label={isAr ? 'إغلاق التنبيه' : 'Dismiss notice'}
+          title={isAr ? 'إغلاق التنبيه' : 'Dismiss notice'}
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
     </aside>
   );
 };

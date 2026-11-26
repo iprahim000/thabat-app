@@ -66,6 +66,20 @@
       "description": "View streaks, prayer habits, and milestones",
       "url": "/?tab=progress",
       "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "App Guide",
+      "short_name": "Guide",
+      "description": "Comprehensive offline guide to Thabat features and questions",
+      "url": "/?tab=guide",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "الإعدادات",
+      "short_name": "الإعدادات",
+      "description": "تخصيص المظهر، إدارة البيانات، ومصادر المحتوى",
+      "url": "/?tab=account",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
     }
   ]
 }

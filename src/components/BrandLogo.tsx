@@ -108,13 +108,13 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       <div className="flex flex-col text-start select-none">
         <div className="flex items-center gap-1.5 leading-none">
           <span
-            className={`font-amiri font-bold tracking-tight text-[var(--color-surface-text-primary)] ${currentText.ar}`}
+            className={`font-amiri font-bold tracking-tight text-[var(--text)] ${currentText.ar}`}
           >
             ثَـبَـات
           </span>
-          <span className="w-1 h-1 rounded-full bg-[var(--color-brand-gold)] opacity-80 hidden min-[400px]:inline" />
+          <span className="w-1 h-1 rounded-full bg-[var(--accent-fg)] opacity-80 hidden min-[400px]:inline" />
           <span
-            className={`font-sans font-extrabold tracking-widest text-[var(--color-brand-primary)] dark:text-[var(--color-brand-gold)] opacity-90 hidden min-[400px]:inline ${currentText.en}`}
+            className={`font-sans font-extrabold tracking-widest text-[var(--accent-fg)] opacity-90 hidden min-[400px]:inline ${currentText.en}`}
           >
             THABAT
           </span>
@@ -122,7 +122,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
         {showTagline && (
           <span
-            className={`font-tajawal font-medium text-[var(--color-surface-text-muted)] tracking-normal mt-0.5 ${currentText.tag}`}
+            className={`font-tajawal font-medium text-[var(--text-muted)] tracking-normal mt-0.5 ${currentText.tag}`}
           >
             خطوة صغيرة، وعبادة تدوم
           </span>

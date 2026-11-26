@@ -81,7 +81,7 @@ export const EncItemCard: React.FC<EncItemCardProps> = ({
     <article
       className={`rounded-2xl border bg-[var(--surface)] p-4 flex flex-col gap-3 transition-colors ${
         isActive
-          ? 'border-[var(--color-brand-accent)] ring-1 ring-[var(--color-brand-accent)]'
+          ? 'border-[var(--border-strong)] ring-1 ring-[var(--border-strong)]'
           : 'border-[var(--border)]'
       }`}
     >
@@ -121,7 +121,7 @@ export const EncItemCard: React.FC<EncItemCardProps> = ({
       </header>
 
       {/* 2) Text Block */}
-      <p className="font-amiri text-[19px] min-[400px]:text-xl leading-[2.2] text-start select-text break-words text-[var(--color-surface-text-primary)]">
+      <p className="font-amiri text-[19px] min-[400px]:text-xl leading-[2.2] text-start select-text break-words text-[var(--text)]">
         {item.textAr}
       </p>
 
@@ -133,7 +133,7 @@ export const EncItemCard: React.FC<EncItemCardProps> = ({
             onClick={() => setIsSourceExpanded((prev) => !prev)}
             aria-expanded={isSourceExpanded}
             aria-controls={`source-${item.id}`}
-            className="w-full min-h-[44px] flex items-center gap-2 text-start text-xs text-[var(--text-muted)] hover:text-[var(--color-surface-text-primary)] transition-colors cursor-pointer bg-transparent border-0 p-0"
+            className="w-full min-h-[44px] flex items-center gap-2 text-start text-xs text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer bg-transparent border-0 p-0"
           >
             <BookOpen className="w-4 h-4 shrink-0" />
             <span className="font-semibold shrink-0">
@@ -155,14 +155,14 @@ export const EncItemCard: React.FC<EncItemCardProps> = ({
               className="text-xs text-[var(--text-muted)] leading-relaxed pt-2 border-t border-[var(--border)] mt-2 flex flex-col gap-2 select-text"
             >
               <p className="break-words">
-                <span className="font-semibold text-[var(--color-surface-text-primary)] me-1">
+                <span className="font-semibold text-[var(--text)] me-1">
                   {isAr ? 'المصدر والتخريج:' : 'Source & Reference:'}
                 </span>
                 {item.source}
               </p>
               {fadlText && (
                 <p className="break-words pt-1.5 border-t border-[var(--border)]/60">
-                  <span className="font-semibold text-[var(--color-surface-text-primary)] me-1">
+                  <span className="font-semibold text-[var(--text)] me-1">
                     {isAr ? 'فضل الذكر وثوابه:' : 'Virtue & Reward:'}
                   </span>
                   {fadlText}
@@ -179,7 +179,7 @@ export const EncItemCard: React.FC<EncItemCardProps> = ({
         <button
           type="button"
           onClick={() => onStartCounting?.(item)}
-          className="min-h-[44px] h-11 px-3 sm:px-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:bg-[var(--surface)] hover:border-[var(--primary)] text-[var(--color-surface-text-primary)] text-xs font-semibold flex items-center gap-1.5 sm:gap-2 cursor-pointer transition-all active:scale-[0.98] min-w-0 flex-1 sm:flex-initial"
+          className="min-h-[44px] h-11 px-3 sm:px-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:bg-[var(--surface)] hover:border-[var(--primary)] text-[var(--text)] text-xs font-semibold flex items-center gap-1.5 sm:gap-2 cursor-pointer transition-all active:scale-[0.98] min-w-0 flex-1 sm:flex-initial"
           title={isAr ? 'تسبيح في السبحة' : 'Tasbeeh in Misbaha'}
           aria-label={isAr ? 'تسبيح في السبحة' : 'Tasbeeh in Misbaha'}
         >
@@ -198,7 +198,7 @@ export const EncItemCard: React.FC<EncItemCardProps> = ({
             aria-pressed={isSaved}
             className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center cursor-pointer transition-all active:scale-95 shrink-0 ${
               isSaved
-                ? 'border-[var(--color-brand-accent)]/50 bg-[var(--accent-soft)] text-[var(--color-brand-accent)]'
+                ? 'border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-fg)]'
                 : 'border-[var(--border)] bg-transparent text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-[var(--surface-muted)]'
             }`}
             title={
@@ -232,7 +232,7 @@ export const EncItemCard: React.FC<EncItemCardProps> = ({
             aria-label={isAr ? 'نسخ النص' : 'Copy text'}
           >
             {copied ? (
-              <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+              <Check className="w-4 h-4 text-[var(--success)] stroke-[2.5]" />
             ) : (
               <Copy className="w-4 h-4" />
             )}

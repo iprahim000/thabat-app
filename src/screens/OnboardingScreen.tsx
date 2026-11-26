@@ -38,28 +38,31 @@ export const OnboardingScreen: React.FC = () => {
     <div className="space-y-6 pb-6">
       
       {/* Hero Welcome */}
-      <div className="bg-gradient-to-r from-emerald-800 to-teal-900 text-white rounded-3xl p-6 sm:p-8 text-center shadow-md relative overflow-hidden">
-        <h2 className="text-3xl sm:text-4xl font-amiri font-bold mb-2">
+      <div
+        className="rounded-3xl p-6 sm:p-8 text-center shadow-md relative overflow-hidden border border-[var(--hero-border)]"
+        style={{ background: 'var(--hero-bg)', color: 'var(--on-hero)' }}
+      >
+        <h2 className="text-3xl sm:text-4xl font-amiri font-bold mb-2 text-[var(--on-hero)]">
           {t('appName')}
         </h2>
-        <p className="text-xs sm:text-sm text-emerald-100 max-w-md mx-auto">
+        <p className="text-xs sm:text-sm text-[var(--on-hero-muted)] max-w-md mx-auto">
           {t('tagline')}
         </p>
       </div>
 
       {/* Goal Question */}
       <div className="text-center space-y-1">
-        <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
+        <h3 className="text-lg sm:text-xl font-bold text-[var(--text)]">
           {lang === 'ar' ? 'ما هو تركيزك الإيماني الأساسي؟' : 'What is your primary spiritual focus?'}
         </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="text-xs text-[var(--text-muted)]">
           {lang === 'ar'
             ? 'اختر هدفك لتهيئة الأوراد والعادات اليومية المناسبة، ويمكنك تغييره في أي وقت'
             : 'Select your focus to tailor your daily reminders and habits. You can adjust anytime.'}
         </p>
       </div>
 
-      {/* Goals Grid (8 goals from user snippet) */}
+      {/* Goals Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
         {GOALS.map((goal) => {
           const Icon = ICON_MAP[goal.icon] || Compass;
@@ -71,33 +74,33 @@ export const OnboardingScreen: React.FC = () => {
               onClick={() => setSelectedGoal(goal.id)}
               className={`p-4 sm:p-5 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
                 isSelected
-                  ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 shadow-sm ring-2 ring-emerald-500/20'
-                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-emerald-300'
+                  ? 'border-[var(--border-strong)] bg-[var(--accent-soft)] shadow-sm ring-2 ring-[var(--focus-ring)]/20'
+                  : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
               }`}
             >
               <div className="flex items-start justify-between gap-3 mb-2">
                 <div
                   className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                     isSelected
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      ? 'bg-[var(--icon-tile-primary-bg)] text-[var(--icon-tile-primary-fg)]'
+                      : 'bg-[var(--icon-tile-bg)] text-[var(--icon-fg)]'
                   }`}
                 >
                   <Icon className="w-5 h-5" />
                 </div>
 
                 {isSelected && (
-                  <div className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                  <div className="w-6 h-6 rounded-full bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center shadow-xs">
                     <Check className="w-4 h-4 stroke-[3]" />
                   </div>
                 )}
               </div>
 
               <div>
-                <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
+                <h4 className="font-bold text-[var(--text)] text-sm sm:text-base">
                   {lang === 'ar' ? goal.nameAr : goal.nameEn}
                 </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2">
+                <p className="text-xs text-[var(--text-muted)] mt-1 line-clamp-2">
                   {lang === 'ar' ? goal.descriptionAr : goal.descriptionEn}
                 </p>
               </div>
@@ -111,7 +114,7 @@ export const OnboardingScreen: React.FC = () => {
         <button
           type="button"
           onClick={handleSave}
-          className="w-full py-3.5 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-base shadow-md transition-all active:scale-[0.99] cursor-pointer"
+          className="w-full py-3.5 px-6 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold rounded-2xl text-base shadow-md transition-all active:scale-[0.99] cursor-pointer"
         >
           {lang === 'ar' ? 'تأكيد وحفظ الهدف' : 'Save & Confirm Goal'}
         </button>

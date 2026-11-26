@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   BookOpen,
   Search,
@@ -9,8 +9,11 @@ import {
   ChevronLeft,
   Sparkles,
   ArrowRight,
-  Layers,
   Loader2,
+  Bookmark,
+  BookmarkCheck,
+  Trash2,
+  Undo2,
 } from 'lucide-react';
 import {
   SURAHS_META,
@@ -18,17 +21,23 @@ import {
   SurahMeta,
   JuzMeta,
   getPageForSurahAyah,
+  getSurahForPage,
+  getJuzForPage,
 } from '../data/quranMeta';
+import { ModalShell } from './ui/ModalShell';
 import {
-  searchQuranVerses,
+  searchQuran,
+  getVerseTextOnDemand,
   QuranSearchResultItem,
-  normalizeArabicSearchText,
-  toArabicNumeral,
-} from '../lib/quranApi';
+  normalizeQuranSearchText,
+} from '../lib/quranSearch';
 import {
-  CURATED_ENGLISH_THEMATIC_VERSES,
-  CuratedEnglishVerse,
-} from '../data/offlineEnglishQuran';
+  getBookmarks,
+  removeBookmark,
+  saveBookmarks,
+  QuranBookmark,
+} from '../lib/bookmarks';
+import { toArabicNumeral } from '../lib/quranApi';
 import { triggerSelectionHaptic } from '../lib/haptics';
 
 export interface QuranIndexModalProps {
@@ -42,6 +51,8 @@ export interface QuranIndexModalProps {
   lang?: 'ar' | 'en';
 }
 
+const PAGE_SIZE = 30;
+
 export const QuranIndexModal: React.FC<QuranIndexModalProps> = ({
   isOpen,
   onClose,
@@ -54,18 +65,53 @@ export const QuranIndexModal: React.FC<QuranIndexModalProps> = ({
 }) => {
   const isArabic = lang === 'ar';
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'surahs' | 'juz'>('surahs');
+  const [activeTab, setActiveTab] = useState<'surahs' | 'juz' | 'bookmarks'>('surahs');
   const [searchFilterTab, setSearchFilterTab] = useState<'all' | 'surahs' | 'verses'>('all');
+  
+  // Search state
   const [verseResults, setVerseResults] = useState<QuranSearchResultItem[]>([]);
+  const [totalVerseResults, setTotalVerseResults] = useState<number>(0);
   const [isSearchingVerses, setIsSearchingVerses] = useState<boolean>(false);
+  const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_SIZE);
+  const [loadedVerseTexts, setLoadedVerseTexts] = useState<Record<string, string>>({});
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Reset state when opened
+  // Bookmarks state & 5s undo
+  const [bookmarks, setBookmarks] = useState<QuranBookmark[]>([]);
+  const [undoDeleted, setUndoDeleted] = useState<{
+    bookmark: QuranBookmark;
+    index: number;
+    expiresAt: number;
+  } | null>(null);
+  const [undoSecondsLeft, setUndoSecondsLeft] = useState<number>(0);
+  const undoTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const undoCountdownRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Sync bookmarks from storage
+  const reloadBookmarks = useCallback(() => {
+    setBookmarks(getBookmarks());
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      reloadBookmarks();
+    }
+  }, [isOpen, reloadBookmarks]);
+
+  useEffect(() => {
+    const handleChanged = () => reloadBookmarks();
+    window.addEventListener('thabat_bookmarks_changed', handleChanged);
+    return () => window.removeEventListener('thabat_bookmarks_changed', handleChanged);
+  }, [reloadBookmarks]);
+
+  // Reset state when modal opens
   useEffect(() => {
     if (isOpen) {
       setSearchQuery('');
       setSearchFilterTab('all');
       setVerseResults([]);
+      setTotalVerseResults(0);
+      setVisibleLimit(PAGE_SIZE);
     }
   }, [isOpen]);
 
@@ -82,10 +128,10 @@ export const QuranIndexModal: React.FC<QuranIndexModalProps> = ({
   const matchingSurahs = useMemo(() => {
     if (!isQueryActive) return SURAHS_META;
     const lower = trimmedQuery.toLowerCase();
-    const normalizedArabicQuery = normalizeArabicSearchText(trimmedQuery);
+    const normalizedArabicQuery = normalizeQuranSearchText(trimmedQuery);
 
     return SURAHS_META.filter((surah) => {
-      const normalizedSurahAr = normalizeArabicSearchText(surah.nameAr);
+      const normalizedSurahAr = normalizeQuranSearchText(surah.nameAr);
       const matchesAr =
         normalizedSurahAr.includes(normalizedArabicQuery) ||
         surah.nameAr.includes(trimmedQuery);
@@ -97,50 +143,13 @@ export const QuranIndexModal: React.FC<QuranIndexModalProps> = ({
     });
   }, [isQueryActive, trimmedQuery]);
 
-  // Real-time local Curated Verses match
-  const localMatchingVerses = useMemo(() => {
-    if (!isQueryActive) return [];
-    const lower = trimmedQuery.toLowerCase();
-    const normalizedArabicQuery = normalizeArabicSearchText(trimmedQuery);
-
-    const matches: QuranSearchResultItem[] = [];
-    CURATED_ENGLISH_THEMATIC_VERSES.forEach((v) => {
-      const normalizedArabic = normalizeArabicSearchText(v.textArabic);
-      const matchesAr =
-        normalizedArabic.includes(normalizedArabicQuery) ||
-        v.textArabic.includes(trimmedQuery);
-      const matchesEn = v.textEnglish.toLowerCase().includes(lower);
-      const matchesKeywords = v.keywords.some((k) => k.includes(lower) || lower.includes(k));
-
-      if (matchesAr || matchesEn || matchesKeywords) {
-        matches.push({
-          verseKey: v.verseKey,
-          verseId: v.surahNumber * 1000 + v.ayahNumber,
-          textArabic: v.textArabic,
-          textEnglish: v.textEnglish,
-          surahNumber: v.surahNumber,
-          ayahNumber: v.ayahNumber,
-          surahNameAr: v.surahNameAr,
-          surahNameEn: v.surahNameEn,
-          pageNumber: v.pageNumber,
-        });
-      }
-    });
-
-    return matches;
-  }, [isQueryActive, trimmedQuery]);
-
-  // Debounced Full-Text Verse Search
+  // Offline Full-Text Quran Verse Search
   useEffect(() => {
     if (!isQueryActive || trimmedQuery.length < 2) {
       setVerseResults([]);
+      setTotalVerseResults(0);
       setIsSearchingVerses(false);
       return;
-    }
-
-    // Set local immediate matches right away
-    if (localMatchingVerses.length > 0) {
-      setVerseResults(localMatchingVerses);
     }
 
     if (debounceTimerRef.current) {
@@ -151,41 +160,51 @@ export const QuranIndexModal: React.FC<QuranIndexModalProps> = ({
 
     debounceTimerRef.current = setTimeout(async () => {
       try {
-        const { results } = await searchQuranVerses(trimmedQuery, 1, 25);
-        if (results && results.length > 0) {
-          // Merge unique verses by verseKey
-          const existingKeys = new Set(localMatchingVerses.map((m) => m.verseKey));
-          const combined = [...localMatchingVerses];
-          results.forEach((r) => {
-            if (!existingKeys.has(r.verseKey)) {
-              existingKeys.add(r.verseKey);
-              combined.push(r);
-            }
-          });
-          setVerseResults(combined);
-        } else if (localMatchingVerses.length > 0) {
-          setVerseResults(localMatchingVerses);
-        }
+        const { items, total } = await searchQuran(trimmedQuery, { limit: 120 });
+        setVerseResults(items);
+        setTotalVerseResults(total);
+        setVisibleLimit(PAGE_SIZE);
       } catch (err) {
-        console.warn('Verse search query error:', err);
+        console.warn('Offline verse search error:', err);
       } finally {
         setIsSearchingVerses(false);
       }
-    }, 280);
+    }, 220);
 
     return () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [trimmedQuery, isQueryActive, localMatchingVerses]);
+  }, [trimmedQuery, isQueryActive]);
+
+  // On-demand verse text loader for currently displayed results
+  useEffect(() => {
+    if (verseResults.length === 0) return;
+    const visible = verseResults.slice(0, visibleLimit);
+    let isCancelled = false;
+
+    visible.forEach((item) => {
+      if (!loadedVerseTexts[item.verseKey]) {
+        getVerseTextOnDemand(item.page, item.verseKey).then((txt) => {
+          if (!isCancelled && txt) {
+            setLoadedVerseTexts((prev) => ({ ...prev, [item.verseKey]: txt }));
+          }
+        }).catch(() => {});
+      }
+    });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [verseResults, visibleLimit, loadedVerseTexts]);
 
   if (!isOpen) return null;
 
   // Handle clicking on an Ayah result
   const handleAyahClick = (item: QuranSearchResultItem) => {
     triggerSelectionHaptic();
-    const targetPage = item.pageNumber || getPageForSurahAyah(item.surahNumber, item.ayahNumber);
+    const targetPage = item.page || getPageForSurahAyah(item.surahNumber, item.ayahNumber);
     onSelectPage(targetPage, item.verseKey);
     onClose();
   };
@@ -204,17 +223,63 @@ export const QuranIndexModal: React.FC<QuranIndexModalProps> = ({
     onClose();
   };
 
-  // Highlight matching keywords inside verse snippet
-  const renderHighlightedSnippet = (text: string, highlightedHtml?: string) => {
-    if (highlightedHtml) {
-      const sanitized = highlightedHtml
-        .replace(/<em class="find">/g, '<mark class="bg-[#d4af37]/40 text-stone-900 font-bold px-1 rounded-sm">')
-        .replace(/<em>/g, '<mark class="bg-[#d4af37]/40 text-stone-900 font-bold px-1 rounded-sm">')
-        .replace(/<\/em>/g, '</mark>');
-      return <span dangerouslySetInnerHTML={{ __html: sanitized }} />;
+  // Handle deleting bookmark with 5s undo
+  const handleDeleteBookmark = (b: QuranBookmark, index: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    triggerSelectionHaptic();
+
+    // If there's already an undo pending, finalize it now
+    if (undoDeleted) {
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      if (undoCountdownRef.current) clearInterval(undoCountdownRef.current);
+      removeBookmark(undoDeleted.bookmark.page);
     }
 
-    if (!trimmedQuery) return text;
+    // Optimistically remove from local state
+    const nextList = bookmarks.filter((item) => item.page !== b.page);
+    setBookmarks(nextList);
+
+    const expiresAt = Date.now() + 5000;
+    setUndoDeleted({ bookmark: b, index, expiresAt });
+    setUndoSecondsLeft(5);
+
+    // Countdown interval
+    undoCountdownRef.current = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      setUndoSecondsLeft(remaining);
+      if (remaining <= 0 && undoCountdownRef.current) {
+        clearInterval(undoCountdownRef.current);
+      }
+    }, 500);
+
+    // Commit deletion after 5 seconds
+    undoTimerRef.current = setTimeout(() => {
+      removeBookmark(b.page);
+      setUndoDeleted(null);
+      if (undoCountdownRef.current) clearInterval(undoCountdownRef.current);
+    }, 5000);
+  };
+
+  const handleUndoDelete = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    triggerSelectionHaptic();
+    if (!undoDeleted) return;
+
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    if (undoCountdownRef.current) clearInterval(undoCountdownRef.current);
+
+    // Restore bookmark back into bookmarks list
+    const current = getBookmarks();
+    const restored = [...current.filter((item) => item.page !== undoDeleted.bookmark.page)];
+    restored.splice(Math.min(undoDeleted.index, restored.length), 0, undoDeleted.bookmark);
+    saveBookmarks(restored);
+    setBookmarks(restored);
+    setUndoDeleted(null);
+  };
+
+  // Highlight matching keywords inside verse snippet
+  const renderHighlightedSnippet = (text: string) => {
+    if (!trimmedQuery || !text) return text;
 
     const lowerText = text.toLowerCase();
     const lowerQuery = trimmedQuery.toLowerCase();
@@ -226,15 +291,15 @@ export const QuranIndexModal: React.FC<QuranIndexModalProps> = ({
       return (
         <span>
           {before}
-          <mark className="bg-[#d4af37]/40 text-stone-900 font-bold px-1 rounded-sm">{match}</mark>
+          <mark className="bg-[var(--accent-soft)] text-[var(--accent-soft-text)] font-bold px-1 rounded-xs">{match}</mark>
           {after}
         </span>
       );
     }
 
     // Try Arabic normalized match
-    const normText = normalizeArabicSearchText(text);
-    const normQ = normalizeArabicSearchText(trimmedQuery);
+    const normText = normalizeQuranSearchText(text);
+    const normQ = normalizeQuranSearchText(trimmedQuery);
     const aIdx = normText.indexOf(normQ);
     if (aIdx !== -1) {
       const before = text.slice(0, aIdx);
@@ -243,7 +308,7 @@ export const QuranIndexModal: React.FC<QuranIndexModalProps> = ({
       return (
         <span>
           {before}
-          <mark className="bg-[#d4af37]/40 text-stone-900 font-bold px-1 rounded-sm">{match}</mark>
+          <mark className="bg-[var(--accent-soft)] text-[var(--accent-soft-text)] font-bold px-1 rounded-xs">{match}</mark>
           {after}
         </span>
       );
@@ -252,398 +317,537 @@ export const QuranIndexModal: React.FC<QuranIndexModalProps> = ({
     return text;
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in"
-      onClick={onClose}
-    >
-      <div
-        className="bg-[#FFFDF5] dark:bg-[#0c231d] w-full max-w-xl max-h-[85vh] rounded-3xl border-2 border-[#c5a059] shadow-2xl flex flex-col overflow-hidden text-stone-900 dark:text-stone-100 transition-colors"
-        onClick={(e) => e.stopPropagation()}
-        dir={isArabic ? 'rtl' : 'ltr'}
-      >
-        {/* Modal Header */}
-        <div className="p-4 bg-[#FAF4E2] dark:bg-[#091a15] border-b border-[#c5a059]/40 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-[#845b16] dark:text-[#d4af37]" />
-            <h3 className="font-amiri font-bold text-xl text-stone-950 dark:text-stone-100">
-              {isArabic ? 'فهرس المصحف الشريف' : 'Noble Quran Index & Search'}
-            </h3>
-          </div>
+  const visibleVerses = verseResults.slice(0, visibleLimit);
+
+  const headerContent = (
+    <div className="space-y-2.5">
+      {/* Search Input Bar */}
+      <div className="relative">
+        <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-3 top-3 pointer-events-none" />
+        <input
+          type="text"
+          placeholder={
+            isArabic
+              ? 'ابحث باسم السورة، رقم الصفحة، أو نص الآية...'
+              : 'Search by Surah name, page number, or verse text...'
+          }
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          autoFocus
+          className="w-full ps-9 pe-9 py-2 text-sm rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-hidden focus:ring-2 focus:ring-[var(--focus-ring)]"
+        />
+        {isQueryActive && (
           <button
             type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-black/10 dark:hover:bg-white/10 text-stone-600 dark:text-stone-300 transition-colors cursor-pointer"
-            title={isArabic ? 'إغلاق' : 'Close'}
+            onClick={() => setSearchQuery('')}
+            className="absolute end-3 top-2.5 p-0.5 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center"
+            title={isArabic ? 'مسح البحث' : 'Clear search'}
+            aria-label={isArabic ? 'مسح البحث' : 'Clear search'}
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* If NOT searching: Tabs for Surahs vs Juz vs Bookmarks */}
+      {!isQueryActive ? (
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('surahs')}
+            className={`min-h-[44px] py-1.5 px-2 rounded-xl font-bold text-xs transition-colors cursor-pointer text-center ${
+              activeTab === 'surahs'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-soft)]'
+            }`}
+          >
+            {isArabic ? 'السور (114)' : 'Surahs (114)'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('juz')}
+            className={`min-h-[44px] py-1.5 px-2 rounded-xl font-bold text-xs transition-colors cursor-pointer text-center ${
+              activeTab === 'juz'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-soft)]'
+            }`}
+          >
+            {isArabic ? 'الأجزاء (30)' : 'Juz (30)'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('bookmarks')}
+            className={`min-h-[44px] py-1.5 px-2 rounded-xl font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 text-center ${
+              activeTab === 'bookmarks'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-soft)]'
+            }`}
+          >
+            <Bookmark className="w-3.5 h-3.5 shrink-0" />
+            <span>{isArabic ? 'العلامات' : 'Bookmarks'}</span>
+            {bookmarks.length > 0 && (
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                activeTab === 'bookmarks'
+                  ? 'bg-[var(--hero-pill-bg)] text-[var(--on-primary)]'
+                  : 'bg-[var(--badge-bg)] text-[var(--badge-text)]'
+              }`}>
+                {bookmarks.length}
+              </span>
+            )}
           </button>
         </div>
-
-        {/* Search Input Bar */}
-        <div className="p-3 bg-[#F4ECD6] dark:bg-[#0a201a] border-b border-[#c5a059]/30 space-y-2.5">
-          <div className="relative">
-            <Search className="w-4 h-4 text-stone-400 absolute start-3 top-3 pointer-events-none" />
-            <input
-              type="text"
-              placeholder={
-                isArabic
-                  ? 'ابحث باسم السورة، رقم الصفحة، أو نص الآية...'
-                  : 'Search by Surah name, page number, or verse text...'
-              }
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              autoFocus
-              className="w-full ps-9 pe-9 py-2 text-sm rounded-xl bg-white dark:bg-[#14352b] border border-[#c5a059]/50 text-stone-900 dark:text-stone-100 placeholder:text-stone-500 focus:outline-hidden focus:ring-2 focus:ring-[#b8860b]"
-            />
-            {isQueryActive && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute end-3 top-2.5 p-0.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
-                title={isArabic ? 'مسح البحث' : 'Clear search'}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          {/* If NOT searching: Tabs for Surahs vs Juz */}
-          {!isQueryActive ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab('surahs')}
-                className={`py-1.5 rounded-xl font-bold text-xs transition-colors cursor-pointer ${
-                  activeTab === 'surahs'
-                    ? 'bg-[#b8860b] text-white shadow-xs'
-                    : 'bg-[#EBDCB6] dark:bg-[#14352b] text-stone-800 dark:text-stone-200'
-                }`}
-              >
-                {isArabic ? 'فهرس السور (114)' : 'Surahs Index (114)'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('juz')}
-                className={`py-1.5 rounded-xl font-bold text-xs transition-colors cursor-pointer ${
-                  activeTab === 'juz'
-                    ? 'bg-[#b8860b] text-white shadow-xs'
-                    : 'bg-[#EBDCB6] dark:bg-[#14352b] text-stone-800 dark:text-stone-200'
-                }`}
-              >
-                {isArabic ? 'فهرس الأجزاء (30)' : 'Juz Index (30)'}
-              </button>
-            </div>
-          ) : (
-            /* If searching: Results filter tabs (All / Surahs / Verses) */
-            <div className="flex items-center gap-1.5 text-xs overflow-x-auto pb-0.5">
-              <button
-                type="button"
-                onClick={() => setSearchFilterTab('all')}
-                className={`px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
-                  searchFilterTab === 'all'
-                    ? 'bg-[#b8860b] text-white shadow-xs'
-                    : 'bg-[#EBDCB6] dark:bg-[#14352b] text-stone-800 dark:text-stone-200'
-                }`}
-              >
-                {isArabic ? 'الكل' : 'All'} ({matchingSurahs.length + verseResults.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setSearchFilterTab('surahs')}
-                className={`px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
-                  searchFilterTab === 'surahs'
-                    ? 'bg-[#b8860b] text-white shadow-xs'
-                    : 'bg-[#EBDCB6] dark:bg-[#14352b] text-stone-800 dark:text-stone-200'
-                }`}
-              >
-                {isArabic ? 'السور' : 'Surahs'} ({matchingSurahs.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setSearchFilterTab('verses')}
-                className={`px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer flex items-center gap-1 ${
-                  searchFilterTab === 'verses'
-                    ? 'bg-[#b8860b] text-white shadow-xs'
-                    : 'bg-[#EBDCB6] dark:bg-[#14352b] text-stone-800 dark:text-stone-200'
-                }`}
-              >
-                <span>{isArabic ? 'الآيات المطابقة' : 'Matching Verses'} ({verseResults.length})</span>
-                {isSearchingVerses && <Loader2 className="w-3 h-3 animate-spin" />}
-              </button>
-            </div>
-          )}
+      ) : (
+        /* If searching: Results filter tabs (All / Surahs / Verses) */
+        <div className="flex items-center gap-1.5 text-xs overflow-x-auto pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          <button
+            type="button"
+            onClick={() => setSearchFilterTab('all')}
+            className={`min-h-[44px] px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+              searchFilterTab === 'all'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-soft)]'
+            }`}
+          >
+            {isArabic ? 'الكل' : 'All'} ({matchingSurahs.length + (totalVerseResults || verseResults.length)})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSearchFilterTab('surahs')}
+            className={`min-h-[44px] px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+              searchFilterTab === 'surahs'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-soft)]'
+            }`}
+          >
+            {isArabic ? 'السور' : 'Surahs'} ({matchingSurahs.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSearchFilterTab('verses')}
+            className={`min-h-[44px] px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer flex items-center gap-1 ${
+              searchFilterTab === 'verses'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
+                : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-soft)]'
+            }`}
+          >
+            <span>{isArabic ? 'الآيات المطابقة' : 'Matching Verses'} ({totalVerseResults || verseResults.length})</span>
+            {isSearchingVerses && <Loader2 className="w-3 h-3 animate-spin" />}
+          </button>
         </div>
+      )}
+    </div>
+  );
 
-        {/* Modal Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-3 scrollbar-thin bg-[#FFFDF5] dark:bg-[#0c231d]">
-          
-          {/* Direct Page Jump Card (When numeric input 1-604) */}
-          {directPageJump !== null && (
-            <div
-              onClick={() => handlePageJump(directPageJump)}
-              className="p-3.5 rounded-2xl bg-gradient-to-r from-[#d4af37]/20 via-[#d4af37]/30 to-[#d4af37]/20 border-2 border-[#d4af37] flex items-center justify-between cursor-pointer shadow-md hover:scale-[1.01] transition-transform select-none"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#d4af37] text-stone-950 flex items-center justify-center font-bold text-base shadow-sm">
-                  {directPageJump}
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-[#845b16] dark:text-[#d4af37]" />
-                    <span>
-                      {isArabic
-                        ? `الانتقال المباشر إلى صفحة ${toArabicNumeral(directPageJump)}`
-                        : `Direct Jump to Page ${directPageJump}`}
-                    </span>
-                  </h4>
-                  <p className="text-xs text-stone-600 dark:text-stone-400">
-                    {isArabic
-                      ? 'اضغط هنا للفتح المباشر لصفحة المصحف'
-                      : 'Click here to open this page in the reader'}
-                  </p>
-                </div>
-              </div>
-              <div className="text-xs font-bold text-[#845b16] dark:text-[#d4af37] flex items-center gap-1">
-                <span>{isArabic ? 'فتح' : 'Open'}</span>
-                {isArabic ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-              </div>
+  return (
+    <ModalShell
+      open={isOpen}
+      onClose={onClose}
+      variant="sheet"
+      maxWidthClass="max-w-xl"
+      dir={isArabic ? 'rtl' : 'ltr'}
+      title={
+        <span className="flex items-center gap-2">
+          <BookOpen className="w-5 h-5 text-[var(--accent-fg)] shrink-0" />
+          <span className="font-amiri font-bold text-lg sm:text-xl text-[var(--text)]">
+            {isArabic ? 'فهرس المصحف الشريف' : 'Noble Quran Index & Search'}
+          </span>
+        </span>
+      }
+      headerContent={headerContent}
+      bodyClassName="p-3 space-y-3 bg-[var(--surface)]"
+    >
+      {/* Direct Page Jump Card (When numeric input 1-604) */}
+      {directPageJump !== null && (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => handlePageJump(directPageJump)}
+          onKeyDown={(e) => { if (e.key === 'Enter') handlePageJump(directPageJump); }}
+          className="p-3.5 rounded-2xl bg-[var(--accent-soft)] border-2 border-[var(--border-strong)] flex items-center justify-between cursor-pointer shadow-md hover:scale-[1.01] transition-transform select-none min-h-[44px]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center font-bold text-base shadow-sm">
+              {directPageJump}
             </div>
-          )}
-
-          {/* ACTIVE QUERY RESULTS MODE */}
-          {isQueryActive ? (
-            <div className="space-y-4">
-              
-              {/* Scope 1: Matching Surahs Section */}
-              {(searchFilterTab === 'all' || searchFilterTab === 'surahs') &&
-                matchingSurahs.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between pb-1 border-b border-[#c5a059]/20">
-                      <span className="font-bold text-xs uppercase tracking-wider text-[#845b16] dark:text-[#d4af37]">
-                        {isArabic ? 'السور' : 'Surahs'} ({matchingSurahs.length})
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      {matchingSurahs.map((surah) => {
-                        const isCurrent = currentSurah?.number === surah.number;
-                        return (
-                          <div
-                            key={surah.number}
-                            onClick={() => handleSurahClick(surah)}
-                            className={`p-3 rounded-xl border transition-all flex items-center justify-between cursor-pointer ${
-                              isCurrent
-                                ? 'bg-[#F3E7C4] dark:bg-[#184639] border-[#c5a059] shadow-xs'
-                                : 'bg-white dark:bg-[#14352b] border-[#c5a059]/20 hover:bg-[#FAF4E2] dark:hover:bg-[#1a4437] hover:border-[#c5a059]'
-                            }`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className="w-8 h-8 rounded-lg bg-[#EBDCB6] dark:bg-[#0f2922] flex items-center justify-center font-mono font-bold text-xs text-[#845b16] dark:text-[#d4af37]">
-                                {surah.number}
-                              </span>
-                              <div>
-                                <h4 className="font-amiri font-bold text-base text-stone-950 dark:text-stone-100 flex items-center gap-1.5 flex-wrap">
-                                  <span>{isArabic ? `سورة ${surah.nameAr}` : `Surah ${surah.nameEn}`}</span>
-                                  <span className="font-sans text-xs text-stone-600 dark:text-stone-400 font-semibold">
-                                    ({isArabic ? surah.nameEn : surah.nameAr})
-                                  </span>
-                                </h4>
-                                <span className="text-xs text-stone-600 dark:text-stone-400">
-                                  {surah.meaningEn ? `"${surah.meaningEn}" • ` : ''}
-                                  {isArabic ? surah.typeAr : surah.typeEn} • {surah.versesCount}{' '}
-                                  {isArabic ? 'آية' : 'Ayahs'}
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="text-end">
-                              <span className="px-2.5 py-1 rounded-lg bg-[#F0E8D2] dark:bg-[#0f2922] font-mono font-bold text-xs text-stone-900 dark:text-[#d4af37]">
-                                {isArabic ? `ص ${surah.startPage}` : `Page ${surah.startPage}`}
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-              {/* Scope 2: Matching Verses (الآيات المطابقة) Section */}
-              {(searchFilterTab === 'all' || searchFilterTab === 'verses') && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between pb-1 border-b border-[#c5a059]/20">
-                    <span className="font-bold text-xs uppercase tracking-wider text-[#845b16] dark:text-[#d4af37] flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>{isArabic ? 'الآيات المطابقة' : 'Matching Verses'} ({verseResults.length})</span>
-                    </span>
-                    {isSearchingVerses && (
-                      <span className="text-[11px] text-stone-500 flex items-center gap-1">
-                        <Loader2 className="w-3 h-3 animate-spin text-[#d4af37]" />
-                        <span>{isArabic ? 'جارٍ البحث...' : 'Searching...'}</span>
-                      </span>
-                    )}
-                  </div>
-
-                  {verseResults.length > 0 ? (
-                    <div className="space-y-2">
-                      {verseResults.map((verse) => {
-                        const targetPage =
-                          verse.pageNumber ||
-                          getPageForSurahAyah(verse.surahNumber, verse.ayahNumber);
-
-                        return (
-                          <div
-                            key={verse.verseKey}
-                            onClick={() => handleAyahClick(verse)}
-                            className="p-3.5 rounded-xl border border-[#c5a059]/30 bg-white dark:bg-[#14352b] hover:border-[#d4af37] hover:bg-[#FAF4E2] dark:hover:bg-[#1a4437] transition-all cursor-pointer shadow-xs space-y-2 select-none"
-                          >
-                            {/* Verse Header Badge */}
-                            <div className="flex items-center justify-between text-xs text-stone-600 dark:text-stone-300">
-                              <div className="flex items-center gap-2">
-                                <span className="font-bold font-mono px-2 py-0.5 rounded-md bg-[#d4af37]/20 text-[#845b16] dark:text-[#d4af37]">
-                                  {verse.verseKey}
-                                </span>
-                                <span className="font-bold text-stone-900 dark:text-stone-100">
-                                  {isArabic ? `سورة ${verse.surahNameAr}` : `Surah ${verse.surahNameEn}`}
-                                </span>
-                                <span>•</span>
-                                <span>{isArabic ? `آية ${verse.ayahNumber}` : `Ayah ${verse.ayahNumber}`}</span>
-                              </div>
-
-                              <span className="px-2 py-0.5 rounded-md bg-[#F0E8D2] dark:bg-[#0f2922] font-mono font-bold text-stone-900 dark:text-[#d4af37]">
-                                {isArabic ? `ص ${targetPage}` : `Page ${targetPage}`}
-                              </span>
-                            </div>
-
-                            {/* Verse Arabic Text Snippet with Search Term Highlighted */}
-                            <div
-                              dir="rtl"
-                              className="font-amiri text-lg text-right text-stone-950 dark:text-stone-100 leading-relaxed"
-                            >
-                              {renderHighlightedSnippet(verse.textArabic, verse.textHighlighted)}
-                            </div>
-
-                            {/* Verse English Translation (if available) */}
-                            {verse.textEnglish && (
-                              <div
-                                dir="ltr"
-                                className="text-xs text-left text-stone-600 dark:text-stone-300 italic pt-1 border-t border-stone-200 dark:border-stone-800"
-                              >
-                                {renderHighlightedSnippet(verse.textEnglish)}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : !isSearchingVerses && matchingSurahs.length === 0 && directPageJump === null ? (
-                    <div className="py-8 text-center text-stone-500 text-xs space-y-1">
-                      <p className="font-bold text-sm">
-                        {isArabic ? 'لم يتم العثور على نتائج' : 'No matching results found'}
-                      </p>
-                      <p>
-                        {isArabic
-                          ? 'جرب البحث بكلمة أخرى أو برقم الصفحة (1-604)'
-                          : 'Try another keyword, Surah name, or page number (1-604)'}
-                      </p>
-                    </div>
-                  ) : null}
-                </div>
-              )}
-
+            <div>
+              <h4 className="font-bold text-sm text-[var(--text)] flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-[var(--accent-fg)]" />
+                <span>
+                  {isArabic
+                    ? `الانتقال المباشر إلى صفحة ${toArabicNumeral(directPageJump)}`
+                    : `Direct Jump to Page ${directPageJump}`}
+                </span>
+              </h4>
+              <p className="text-xs text-[var(--text-muted)]">
+                {isArabic
+                  ? 'اضغط هنا للفتح المباشر لصفحة المصحف'
+                  : 'Click here to open this page in the reader'}
+              </p>
             </div>
-          ) : (
-            /* DEFAULT BROWSING MODE (No active query: Surahs or Juz) */
-            activeTab === 'surahs' ? (
-              <div className="space-y-1.5">
-                {SURAHS_META.map((surah) => {
-                  const isCurrent = currentSurah?.number === surah.number;
-                  return (
-                    <div
-                      key={surah.number}
-                      onClick={() => handleSurahClick(surah)}
-                      className={`p-3 rounded-xl border transition-all flex items-center justify-between cursor-pointer ${
-                        isCurrent
-                          ? 'bg-[#F3E7C4] dark:bg-[#184639] border-[#c5a059] shadow-xs'
-                          : 'bg-white dark:bg-[#14352b] border-[#c5a059]/20 hover:bg-[#FAF4E2] dark:hover:bg-[#1a4437] hover:border-[#c5a059]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="w-8 h-8 rounded-lg bg-[#EBDCB6] dark:bg-[#0f2922] flex items-center justify-center font-mono font-bold text-xs text-[#845b16] dark:text-[#d4af37]">
-                          {surah.number}
-                        </span>
-                        <div>
-                          <h4 className="font-amiri font-bold text-base text-stone-950 dark:text-stone-100 flex items-center gap-1.5 flex-wrap">
-                            <span>{isArabic ? `سورة ${surah.nameAr}` : `Surah ${surah.nameEn}`}</span>
-                            <span className="font-sans text-xs text-stone-600 dark:text-stone-400 font-semibold">
-                              ({isArabic ? surah.nameEn : surah.nameAr})
+          </div>
+          <div className="text-xs font-bold text-[var(--accent-fg)] flex items-center gap-1">
+            <span>{isArabic ? 'فتح' : 'Open'}</span>
+            {isArabic ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVE QUERY RESULTS MODE */}
+      {isQueryActive ? (
+        <div className="space-y-4">
+          {/* Scope 1: Matching Surahs Section */}
+          {(searchFilterTab === 'all' || searchFilterTab === 'surahs') &&
+            matchingSurahs.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between pb-1 border-b border-[var(--border-subtle)]">
+                  <span className="font-bold text-xs uppercase tracking-wider text-[var(--accent-fg)]">
+                    {isArabic ? 'السور' : 'Surahs'} ({matchingSurahs.length})
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  {matchingSurahs.map((surah) => {
+                    const isCurrent = currentSurah?.number === surah.number;
+                    return (
+                      <div
+                        key={surah.number}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleSurahClick(surah)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleSurahClick(surah); }}
+                        className={`p-3 rounded-xl border transition-all flex items-center justify-between cursor-pointer min-h-[44px] ${
+                          isCurrent
+                            ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] shadow-xs'
+                            : 'bg-[var(--surface-2)] border-[var(--border-subtle)] hover:bg-[var(--surface-soft)] hover:border-[var(--border)]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="w-8 h-8 rounded-lg bg-[var(--icon-tile-bg)] border border-[var(--border-subtle)] flex items-center justify-center font-mono font-bold text-xs text-[var(--icon-fg)]">
+                            {surah.number}
+                          </span>
+                          <div>
+                            <h4 className="font-amiri font-bold text-base text-[var(--text)] flex items-center gap-1.5 flex-wrap">
+                              <span>{isArabic ? `سورة ${surah.nameAr}` : `Surah ${surah.nameEn}`}</span>
+                              <span className="font-sans text-xs text-[var(--text-muted)] font-semibold">
+                                ({isArabic ? surah.nameEn : surah.nameAr})
+                              </span>
+                            </h4>
+                            <span className="text-xs text-[var(--text-muted)]">
+                              {surah.meaningEn ? `"${surah.meaningEn}" • ` : ''}
+                              {isArabic ? surah.typeAr : surah.typeEn} • {surah.versesCount}{' '}
+                              {isArabic ? 'آية' : 'Ayahs'}
                             </span>
-                          </h4>
-                          <span className="text-xs text-stone-600 dark:text-stone-400">
-                            {surah.meaningEn ? `"${surah.meaningEn}" • ` : ''}
-                            {isArabic ? surah.typeAr : surah.typeEn} • {surah.versesCount}{' '}
-                            {isArabic ? 'آية' : 'Ayahs'}
+                          </div>
+                        </div>
+
+                        <div className="text-end">
+                          <span className="px-2.5 py-1 rounded-lg bg-[var(--badge-bg)] border border-[var(--badge-border)] font-mono font-bold text-xs text-[var(--badge-text)]">
+                            {isArabic ? `ص ${surah.startPage}` : `Page ${surah.startPage}`}
                           </span>
                         </div>
                       </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
-                      <div className="text-end">
-                        <span className="px-2.5 py-1 rounded-lg bg-[#F0E8D2] dark:bg-[#0f2922] font-mono font-bold text-xs text-stone-900 dark:text-[#d4af37]">
-                          {isArabic ? `ص ${surah.startPage}` : `Page ${surah.startPage}`}
+          {/* Scope 2: Matching Verses Section (Pure Offline) */}
+          {(searchFilterTab === 'all' || searchFilterTab === 'verses') && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between pb-1 border-b border-[var(--border-subtle)]">
+                <span className="font-bold text-xs uppercase tracking-wider text-[var(--accent-fg)] flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>
+                    {isArabic ? 'الآيات المطابقة' : 'Matching Verses'} ({totalVerseResults || verseResults.length})
+                  </span>
+                </span>
+                {isSearchingVerses && (
+                  <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
+                    <Loader2 className="w-3 h-3 animate-spin text-[var(--accent-fg)]" />
+                    <span>{isArabic ? 'جارٍ البحث دون إنترنت...' : 'Searching offline...'}</span>
+                  </span>
+                )}
+              </div>
+
+              {verseResults.length > 0 ? (
+                <div className="space-y-2">
+                  {visibleVerses.map((verse) => {
+                    const targetPage = verse.page || getPageForSurahAyah(verse.surahNumber, verse.ayahNumber);
+                    const displayText = loadedVerseTexts[verse.verseKey] || verse.text;
+
+                    return (
+                      <div
+                        key={verse.verseKey}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleAyahClick(verse)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleAyahClick(verse); }}
+                        className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-soft)] transition-all cursor-pointer shadow-xs space-y-2 select-none min-h-[44px]"
+                      >
+                        {/* Verse Header Badge */}
+                        <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold font-mono px-2 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
+                              {verse.verseKey}
+                            </span>
+                            <span className="font-bold text-[var(--text)]">
+                              {isArabic ? `سورة ${verse.surahNameAr}` : `Surah ${verse.surahNameEn}`}
+                            </span>
+                            <span>•</span>
+                            <span>{isArabic ? `آية ${verse.ayahNumber}` : `Ayah ${verse.ayahNumber}`}</span>
+                          </div>
+
+                          <span className="px-2 py-0.5 rounded-md bg-[var(--badge-bg)] border border-[var(--badge-border)] font-mono font-bold text-[var(--badge-text)]">
+                            {isArabic ? `ص ${targetPage}` : `Page ${targetPage}`}
+                          </span>
+                        </div>
+
+                        {/* Verse Arabic Text Snippet with Search Term Highlighted */}
+                        <div
+                          dir="rtl"
+                          className="font-amiri text-lg text-right text-[var(--text)] leading-relaxed"
+                        >
+                          {displayText ? (
+                            renderHighlightedSnippet(displayText)
+                          ) : (
+                            <span className="text-[var(--text-muted)] text-sm italic font-sans flex items-center gap-1.5">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-fg)]" />
+                              <span>{isArabic ? 'تحميل نص الآية...' : 'Loading text...'}</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Load More Button (Pagination) */}
+                  {visibleLimit < verseResults.length && (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
+                      className="w-full py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] hover:bg-[var(--surface-soft)] text-[var(--text)] text-xs font-bold transition-colors cursor-pointer min-h-[44px] flex items-center justify-center gap-1.5"
+                    >
+                      <span>
+                        {isArabic
+                          ? `عرض المزيد (+${Math.min(PAGE_SIZE, verseResults.length - visibleLimit)})`
+                          : `Show more (+${Math.min(PAGE_SIZE, verseResults.length - visibleLimit)})`}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              ) : !isSearchingVerses && matchingSurahs.length === 0 && directPageJump === null ? (
+                <div className="py-8 text-center text-[var(--text-muted)] text-xs space-y-1">
+                  <p className="font-bold text-sm text-[var(--text)]">
+                    {isArabic ? 'لم يتم العثور على نتائج' : 'No matching results found'}
+                  </p>
+                  <p>
+                    {isArabic
+                      ? 'جرب البحث بكلمة أخرى أو برقم الصفحة (1-604)'
+                      : 'Try another keyword, Surah name, or page number (1-604)'}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* DEFAULT BROWSING MODE (No active query: Surahs, Juz, or Bookmarks) */
+        activeTab === 'surahs' ? (
+          <div className="space-y-1.5">
+            {SURAHS_META.map((surah) => {
+              const isCurrent = currentSurah?.number === surah.number;
+              return (
+                <div
+                  key={surah.number}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleSurahClick(surah)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleSurahClick(surah); }}
+                  className={`p-3 rounded-xl border transition-all flex items-center justify-between cursor-pointer min-h-[44px] ${
+                    isCurrent
+                      ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] shadow-xs'
+                      : 'bg-[var(--surface-2)] border-[var(--border-subtle)] hover:bg-[var(--surface-soft)] hover:border-[var(--border)]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="w-8 h-8 rounded-lg bg-[var(--icon-tile-bg)] border border-[var(--border-subtle)] flex items-center justify-center font-mono font-bold text-xs text-[var(--icon-fg)]">
+                      {surah.number}
+                    </span>
+                    <div>
+                      <h4 className="font-amiri font-bold text-base text-[var(--text)] flex items-center gap-1.5 flex-wrap">
+                        <span>{isArabic ? `سورة ${surah.nameAr}` : `Surah ${surah.nameEn}`}</span>
+                        <span className="font-sans text-xs text-[var(--text-muted)] font-semibold">
+                          ({isArabic ? surah.nameEn : surah.nameAr})
                         </span>
+                      </h4>
+                      <span className="text-xs text-[var(--text-muted)]">
+                        {surah.meaningEn ? `"${surah.meaningEn}" • ` : ''}
+                        {isArabic ? surah.typeAr : surah.typeEn} • {surah.versesCount}{' '}
+                        {isArabic ? 'آية' : 'Ayahs'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-end">
+                    <span className="px-2.5 py-1 rounded-lg bg-[var(--badge-bg)] border border-[var(--badge-border)] font-mono font-bold text-xs text-[var(--badge-text)]">
+                      {isArabic ? `ص ${surah.startPage}` : `Page ${surah.startPage}`}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : activeTab === 'juz' ? (
+          <div className="space-y-1.5">
+            {JUZ_META.map((juz) => {
+              const isCurrent = currentJuz?.number === juz.number;
+              const isDone = completedJuz.includes(juz.number);
+              return (
+                <div
+                  key={juz.number}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handlePageJump(juz.startPage)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handlePageJump(juz.startPage); }}
+                  className={`p-3 rounded-xl border transition-all flex items-center justify-between cursor-pointer min-h-[44px] ${
+                    isCurrent
+                      ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] shadow-xs'
+                      : 'bg-[var(--surface-2)] border-[var(--border-subtle)] hover:bg-[var(--surface-soft)] hover:border-[var(--border)]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="w-8 h-8 rounded-lg bg-[var(--icon-tile-bg)] border border-[var(--border-subtle)] flex items-center justify-center font-mono font-bold text-xs text-[var(--icon-fg)]">
+                      {juz.number}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-amiri font-bold text-base text-[var(--text)]">
+                        {isArabic ? juz.nameAr : juz.nameEn}
+                      </h4>
+                      {isDone && (
+                        <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--success-soft)] text-[var(--success-soft-text)]">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                          <span>{isArabic ? 'مكتمل' : 'Done'}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="text-end">
+                    <span className="px-2.5 py-1 rounded-lg bg-[var(--badge-bg)] border border-[var(--badge-border)] font-mono font-bold text-xs text-[var(--badge-text)]">
+                      {isArabic ? `ص ${juz.startPage}` : `Page ${juz.startPage}`}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          /* Bookmarks (العلامات) Tab */
+          <div className="space-y-3">
+            {/* Undo Banner if an item was deleted */}
+            {undoDeleted && (
+              <div className="p-3 rounded-xl bg-[var(--warning-soft)] border border-[var(--border-strong)] text-[var(--text)] flex items-center justify-between gap-2 animate-in fade-in slide-in-from-top-1 duration-150">
+                <div className="text-xs font-medium flex items-center gap-2">
+                  <Bookmark className="w-4 h-4 text-[var(--warning)] shrink-0" />
+                  <span>
+                    {isArabic
+                      ? `تم حذف العلامة (صفحة ${undoDeleted.bookmark.page}) • تراجع خلال ${undoSecondsLeft}ث`
+                      : `Bookmark deleted (Page ${undoDeleted.bookmark.page}) • Undo in ${undoSecondsLeft}s`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleUndoDelete}
+                  className="min-h-[44px] px-3 py-1 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-xs"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  <span>{isArabic ? 'تراجع' : 'Undo'}</span>
+                </button>
+              </div>
+            )}
+
+            {bookmarks.length > 0 ? (
+              <div className="space-y-2">
+                {bookmarks.map((b, index) => {
+                  const surah = getSurahForPage(b.page);
+                  const juz = getJuzForPage(b.page);
+                  const dateStr = b.createdAt
+                    ? new Date(b.createdAt).toLocaleDateString(isArabic ? 'ar-SA' : 'en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })
+                    : '';
+
+                  return (
+                    <div
+                      key={`${b.page}-${b.createdAt}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handlePageJump(b.page)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') handlePageJump(b.page); }}
+                      className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-soft)] transition-all cursor-pointer shadow-xs flex items-center justify-between gap-3 min-h-[44px]"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center font-bold text-sm shrink-0">
+                          <BookmarkCheck className="w-5 h-5 fill-current" />
+                        </div>
+                        <div>
+                          <h4 className="font-amiri font-bold text-base text-[var(--text)] flex items-center gap-2">
+                            <span>{isArabic ? `سورة ${surah.nameAr}` : `Surah ${surah.nameEn}`}</span>
+                            <span className="font-sans text-xs px-2 py-0.5 rounded-md bg-[var(--badge-bg)] border border-[var(--badge-border)] text-[var(--badge-text)] font-bold">
+                              {isArabic ? `ص ${b.page}` : `Page ${b.page}`}
+                            </span>
+                          </h4>
+                          <div className="text-xs text-[var(--text-muted)] flex items-center gap-2 pt-0.5">
+                            <span>{isArabic ? `الجزء ${juz.number}` : `Juz ${juz.number}`}</span>
+                            {dateStr && (
+                              <>
+                                <span>•</span>
+                                <span>{dateStr}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {/* Delete bookmark button */}
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteBookmark(b, index, e)}
+                          title={isArabic ? 'حذف العلامة' : 'Delete bookmark'}
+                          aria-label={isArabic ? 'حذف العلامة' : 'Delete bookmark'}
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)] cursor-pointer transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <div className="space-y-1.5">
-                {JUZ_META.map((juz) => {
-                  const isCurrent = currentJuz?.number === juz.number;
-                  const isDone = completedJuz.includes(juz.number);
-                  return (
-                    <div
-                      key={juz.number}
-                      onClick={() => handlePageJump(juz.startPage)}
-                      className={`p-3 rounded-xl border transition-all flex items-center justify-between cursor-pointer ${
-                        isCurrent
-                          ? 'bg-[#F3E7C4] dark:bg-[#184639] border-[#c5a059] shadow-xs'
-                          : 'bg-white dark:bg-[#14352b] border-[#c5a059]/20 hover:bg-[#FAF4E2] dark:hover:bg-[#1a4437] hover:border-[#c5a059]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="w-8 h-8 rounded-lg bg-[#EBDCB6] dark:bg-[#0f2922] flex items-center justify-center font-mono font-bold text-xs text-[#845b16] dark:text-[#d4af37]">
-                          {juz.number}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-amiri font-bold text-base text-stone-950 dark:text-stone-100">
-                            {isArabic ? juz.nameAr : juz.nameEn}
-                          </h4>
-                          {isDone && (
-                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
-                              <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-400 stroke-[3]" />
-                              <span>{isArabic ? 'مكتمل' : 'Done'}</span>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="text-end">
-                        <span className="px-2.5 py-1 rounded-lg bg-[#F0E8D2] dark:bg-[#0f2922] font-mono font-bold text-xs text-stone-900 dark:text-[#d4af37]">
-                          {isArabic ? `ص ${juz.startPage}` : `Page ${juz.startPage}`}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="py-12 px-4 text-center space-y-3 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl max-w-sm mx-auto">
+                <div className="w-12 h-12 rounded-full bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center mx-auto">
+                  <Bookmark className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <p className="font-amiri font-bold text-base text-[var(--text)]">
+                    {isArabic ? 'لا توجد علامات مرجعية محفوظة' : 'No Bookmarks Saved Yet'}
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)] font-tajawal leading-relaxed">
+                    {isArabic
+                      ? 'اضغط على أيقونة العلامة (🔖) في شريط المصحف لحفظ أي صفحة والرجوع إليها مباشرة في أي وقت.'
+                      : 'Tap the bookmark icon in the Quran toolbar to save any page for quick reference.'}
+                  </p>
+                </div>
               </div>
-            )
-          )}
-
-        </div>
-
-      </div>
-    </div>
+            )}
+          </div>
+        )
+      )}
+    </ModalShell>
   );
 };

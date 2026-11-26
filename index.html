@@ -2,6 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.statically.io https://cdn.jsdelivr.net https://fastly.jsdelivr.net; connect-src 'self' https://api.quran.com https://api.alquran.cloud https://everyayah.com ws: wss:; media-src 'self' https://everyayah.com https://*.everyayah.com blob:; object-src 'none'; base-uri 'self';"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ثبات (Thabat) - رفيق العبادات والمصحف الشريف</title>
     <meta name="description" content="تطبيق ثبات - متابعة الأوراد اليومية، المصحف الشريف المجود، المساعد القرآني الذكي، والتحديات الإيمانية." />
@@ -9,9 +13,58 @@
     <meta property="og:description" content="تطبيق ثبات - متابعة الأوراد اليومية، المصحف الشريف المجود، المساعد القرآني الذكي، والتحديات الإيمانية." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#123F35" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0B1325" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#123F35" />
+    <meta name="theme-color" content="#0F172A" />
+    <style>
+      html { background-color: #0F172A; color: #F8FAFC; }
+      html.gold-theme { background-color: #121214; color: #F5F1E6; }
+      html.emerald, html.emerald-theme { background-color: #E8F5E9; color: #123F35; }
+      html.dark:not(.gold-theme) { background-color: #0F172A; color: #F8FAFC; }
+      html.warm-cream, html.paper-theme { background-color: #F4EBD9; color: #20202D; }
+    </style>
+    <script>
+      (function () {
+        try {
+          var STORAGE_KEY = 'istiqama_profile_v1';
+          var THEMES = {
+            dark: { classes: ['dark'], color: '#0F172A' },
+            gold: { classes: ['gold-theme', 'dark'], color: '#121214' },
+            emerald: { classes: ['emerald', 'emerald-theme'], color: '#123F35' },
+            'warm-cream': { classes: ['warm-cream', 'paper-theme'], color: '#F4EBD9' }
+          };
+          var raw = localStorage.getItem(STORAGE_KEY);
+          var theme = 'dark';
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              if (parsed.theme === 'emerald' || parsed.theme === 'dark' || parsed.theme === 'warm-cream' || parsed.theme === 'gold') {
+                theme = parsed.theme;
+              } else if (parsed.theme === 'paper') {
+                theme = 'warm-cream';
+                parsed.theme = theme;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+              } else if (parsed.theme !== undefined) {
+                theme = 'dark';
+                parsed.theme = 'dark';
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+              }
+            }
+          }
+          var entry = THEMES[theme] || THEMES.dark;
+          var root = document.documentElement;
+          root.classList.remove('gold-theme', 'dark', 'emerald', 'emerald-theme', 'warm-cream', 'paper-theme', 'light');
+          for (var i = 0; i < entry.classes.length; i++) {
+            root.classList.add(entry.classes[i]);
+          }
+          root.dataset.theme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', entry.color);
+        } catch (e) {
+          var r = document.documentElement;
+          r.classList.add('dark');
+          r.dataset.theme = 'dark';
+        }
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -23,8 +76,45 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png" />
     <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
   </head>
-  <body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased selection:bg-emerald-500 selection:text-white">
+  <body class="bg-[var(--bg)] text-[var(--text)] antialiased selection:bg-[var(--primary)] selection:text-[var(--on-primary)]">
     <div id="root"></div>
+    <div id="modal-root"></div>
+    <!-- Shared lightweight SVG symbol for Quran Ayah Rosette markers (B3) -->
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none;" aria-hidden="true">
+      <symbol id="ayah-rosette" viewBox="0 0 44 44">
+        <circle cx="22" cy="22" r="19" class="ayah-outer-ring" />
+        <circle cx="22" cy="22" r="15.8" class="ayah-inner-ring" />
+        <g class="ayah-rosette-points">
+          <circle cx="22" cy="3" r="1.6" />
+          <circle cx="22" cy="41" r="1.6" />
+          <circle cx="3" cy="22" r="1.6" />
+          <circle cx="41" cy="22" r="1.6" />
+          <circle cx="8.5" cy="8.5" r="1.3" />
+          <circle cx="35.5" cy="8.5" r="1.3" />
+          <circle cx="8.5" cy="35.5" r="1.3" />
+          <circle cx="35.5" cy="35.5" r="1.3" />
+        </g>
+      </symbol>
+    </svg>
+    <script>
+      // Clear stale service worker registration and caches on preview/dev hosts
+      if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+        if (window.location.hostname.includes('run.app') || window.location.hostname === 'localhost') {
+          navigator.serviceWorker.getRegistrations().then(function(regs) {
+            for (var i = 0; i < regs.length; i++) { regs[i].unregister(); }
+          }).catch(function() {});
+          if ('caches' in window) {
+            caches.keys().then(function(keys) {
+              for (var j = 0; j < keys.length; j++) {
+                if (keys[j].indexOf('thabat-static-') === 0 && keys[j] !== 'thabat-static-v3') {
+                  caches.delete(keys[j]);
+                }
+              }
+            }).catch(function() {});
+          }
+        }
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

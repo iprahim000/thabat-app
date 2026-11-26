@@ -1,5 +1,6 @@
 import { DailyTask, DailyActivity, SavedVerse, UserProfile, DhikrItem } from '../types';
 import { INITIAL_TASKS, DHIKR_ITEMS, GOALS } from '../data/initialData';
+import { migrateAndResolveTheme } from './themeRegistry';
 
 const VALID_CATEGORIES: Set<DailyTask['category']> = new Set([
   'salah',
@@ -10,8 +11,10 @@ const VALID_CATEGORIES: Set<DailyTask['category']> = new Set([
   'knowledge',
 ]);
 
+export { VALID_THEMES } from './themeRegistry';
+
 const VALID_LANGUAGES = new Set(['ar', 'en']);
-const VALID_THEMES = new Set(['dark', 'light', 'emerald']);
+// Permitted themes: 'gold' | 'emerald' | 'dark' | 'warm-cream'
 
 /**
  * Safely backs up corrupted or unparseable raw localStorage data
@@ -330,11 +333,8 @@ export function loadAndValidateProfile(raw: string | null, defaultProfile: UserP
       ? (obj.language as UserProfile['language'])
       : defaultProfile.language;
 
-  // Theme: must be 'dark', 'light', or 'emerald'
-  const theme =
-    typeof obj.theme === 'string' && VALID_THEMES.has(obj.theme)
-      ? (obj.theme as UserProfile['theme'])
-      : defaultProfile.theme;
+  // Theme: resolve valid themes or migrate legacy ('light' -> 'dark')
+  const theme = migrateAndResolveTheme(obj.theme, defaultProfile.theme).theme;
 
   // Goal
   const validGoalIds = new Set(GOALS.map((g) => g.id));

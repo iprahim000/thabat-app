@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#123F35",
-  "theme_color": "#123F35",
+  "background_color": "#0F172A",
+  "theme_color": "#0F172A",
   "dir": "rtl",
   "lang": "ar",
   "categories": ["books", "lifestyle"],
@@ -48,10 +48,10 @@
       "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "رفيق (المساعد القرآني)",
-      "short_name": "رفيق",
-      "description": "طرح الأسئلة حول الآيات والتطبيق على رفيق",
-      "url": "/?tab=assistant",
+      "name": "الدليل الشامل",
+      "short_name": "الدليل",
+      "description": "دليل استخدام تطبيق ثبات ومزاياه دون إنترنت",
+      "url": "/?tab=guide",
       "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }]
     }
   ]

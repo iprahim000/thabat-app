@@ -21,6 +21,7 @@ import {
   Moon,
   Share2,
   HeartHandshake,
+  BookMarked,
   Compass,
   MessageCircle,
   Users,
@@ -29,20 +30,24 @@ import { useApp } from '../context/AppContext';
 import { DAILY_INSPIRATIONS, GOALS, getDailyInspiration } from '../data/initialData';
 import { DailyTask } from '../types';
 import { PrayerTimesCard } from '../components/PrayerTimesCard';
-import { VerseShareModal } from '../components/VerseShareModal';
 import {
-  QiblaCompassModal,
   calculateQiblaBearing,
   calculateMakkahDistanceKm,
-} from '../components/QiblaCompassModal';
-import { IslamicQuotesModal } from '../components/IslamicQuotesModal';
-import { GroupKhatmahModal } from '../components/GroupKhatmahModal';
-import { HomeScreenWidgetsModal } from '../components/HomeScreenWidgetsModal';
-import { StoryCardExporter, StoryPayload } from '../components/StoryCardExporter';
-import { MilestoneCelebrationModal } from '../components/MilestoneCelebrationModal';
-import { NotificationCenterModal } from '../components/NotificationCenterModal';
+} from '../lib/qiblaCalc';
+import type { StoryPayload } from '../components/StoryCardExporter';
+
+const VerseShareModal = React.lazy(() => import('../components/VerseShareModal').then((m) => ({ default: m.VerseShareModal })));
+const QiblaCompassModal = React.lazy(() => import('../components/QiblaCompassModal').then((m) => ({ default: m.QiblaCompassModal })));
+const IslamicQuotesModal = React.lazy(() => import('../components/IslamicQuotesModal').then((m) => ({ default: m.IslamicQuotesModal })));
+const GroupKhatmahModal = React.lazy(() => import('../components/GroupKhatmahModal').then((m) => ({ default: m.GroupKhatmahModal })));
+const StoryCardExporter = React.lazy(() => import('../components/StoryCardExporter').then((m) => ({ default: m.StoryCardExporter })));
+const MilestoneCelebrationModal = React.lazy(() => import('../components/MilestoneCelebrationModal').then((m) => ({ default: m.MilestoneCelebrationModal })));
+import { ModalShell } from '../components/ui/ModalShell';
 import { getPrayerSettings } from '../lib/prayerTimes';
-import { LayoutGrid, Camera, Shield, Bell } from 'lucide-react';
+import { DeveloperCard } from '../components/DeveloperCard';
+import { getSurahForPage, getJuzForPage } from '../data/quranMeta';
+import { LayoutGrid, Camera, Shield, Bell, Brain, Gamepad2, ScrollText, History, BookOpenText, Library, Scale, NotebookPen } from 'lucide-react';
+import { hasBundledStoryJsonFiles, loadSeerahEvents } from '../data/stories/loader';
 
 export const ThabatiScreen: React.FC = () => {
   const {
@@ -72,14 +77,31 @@ export const ThabatiScreen: React.FC = () => {
   const [showQuotesModal, setShowQuotesModal] = useState(false);
   const [showGroupKhatmahModal, setShowGroupKhatmahModal] = useState(false);
   const [showAllChallengesModal, setShowAllChallengesModal] = useState(false);
-  const [showWidgetsModal, setShowWidgetsModal] = useState(false);
   const [showStoryExporter, setShowStoryExporter] = useState(false);
   const [showMilestonesModal, setShowMilestonesModal] = useState(false);
-  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [storyPayload, setStoryPayload] = useState<StoryPayload | null>(null);
   const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null);
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
+  const [hasValidSeerah, setHasValidSeerah] = useState<boolean>(false);
   const challengesScrollRef = useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!hasBundledStoryJsonFiles()) {
+      setHasValidSeerah(false);
+      return;
+    }
+    let active = true;
+    loadSeerahEvents()
+      .then((events) => {
+        if (active) setHasValidSeerah(events.length > 0);
+      })
+      .catch(() => {
+        if (active) setHasValidSeerah(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState<DailyTask['category']>('salah');
@@ -97,6 +119,43 @@ export const ThabatiScreen: React.FC = () => {
   const inspiration = getDailyInspiration();
   const completedCount = tasks.filter((t) => t.completed).length;
   const progressPercent = tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 0;
+
+  // Quran continue reading tracking
+  const [lastQuranPage, setLastQuranPage] = useState<number>(() => {
+    if (typeof window === 'undefined') return 1;
+    const saved = localStorage.getItem('thabat_last_quran_page');
+    const num = saved ? parseInt(saved, 10) : 1;
+    return Number.isInteger(num) && num >= 1 && num <= 604 ? num : 1;
+  });
+  const [lastQuranReadAt, setLastQuranReadAt] = useState<string | null>(() => {
+    return typeof window !== 'undefined' ? localStorage.getItem('thabat_quran_last_read_at_v1') : null;
+  });
+
+  React.useEffect(() => {
+    const handleSync = () => {
+      const saved = localStorage.getItem('thabat_last_quran_page');
+      const num = saved ? parseInt(saved, 10) : 1;
+      setLastQuranPage(Number.isInteger(num) && num >= 1 && num <= 604 ? num : 1);
+      setLastQuranReadAt(localStorage.getItem('thabat_quran_last_read_at_v1'));
+    };
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('thabat_data_reset', handleSync);
+    return () => {
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('thabat_data_reset', handleSync);
+    };
+  }, []);
+
+  const continueSurah = getSurahForPage(lastQuranPage);
+  const continueJuz = getJuzForPage(lastQuranPage);
+  const formattedLastRead = lastQuranReadAt
+    ? new Date(lastQuranReadAt).toLocaleDateString(lang === 'ar' ? 'ar-SA' : 'en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    : null;
 
   // Prayer settings and Qibla calculations for the dashboard card
   const prayerSettings = getPrayerSettings();
@@ -273,8 +332,8 @@ export const ThabatiScreen: React.FC = () => {
       titleAr: 'أوراد الصباح والنهار',
       titleEn: 'Morning & Day Habits',
       icon: Sun,
-      iconColor: 'text-amber-500 dark:text-amber-400',
-      iconBg: 'bg-amber-100 dark:bg-amber-950/60',
+      iconColor: 'text-[var(--warning)]',
+      iconBg: 'bg-[var(--warning-soft)]',
       tasks: morningTasks,
     },
     {
@@ -282,8 +341,8 @@ export const ThabatiScreen: React.FC = () => {
       titleAr: 'أوراد المساء والليل',
       titleEn: 'Evening & Night Habits',
       icon: Moon,
-      iconColor: 'text-indigo-600 dark:text-indigo-400',
-      iconBg: 'bg-indigo-100 dark:bg-indigo-950/60',
+      iconColor: 'text-[var(--accent-fg)]',
+      iconBg: 'bg-[var(--accent-soft)]',
       tasks: eveningTasks,
     },
     {
@@ -291,24 +350,77 @@ export const ThabatiScreen: React.FC = () => {
       titleAr: 'الأوراد العامة والطاعات',
       titleEn: 'General Deeds & Dhikr',
       icon: Sparkles,
-      iconColor: 'text-[#123F35] dark:text-[#D8BD7B]',
-      iconBg: 'bg-[#EADBCC] dark:bg-[#15223E]',
+      iconColor: 'text-[var(--icon-fg)]',
+      iconBg: 'bg-[var(--icon-tile-bg)]',
       tasks: generalTasks,
     },
   ];
 
   return (
     <div className="space-y-6 pb-8" dir={isRTL ? 'rtl' : 'ltr'}>
-      
+      {/* =====================================================================
+          CONTINUE READING CARD (~72px high)
+          Quick access to last visited Quran page, Surah & Juz
+          ===================================================================== */}
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => {
+          localStorage.setItem('thabat_last_quran_page', lastQuranPage.toString());
+          try {
+            window.dispatchEvent(new CustomEvent('thabat_navigate_page', { detail: lastQuranPage }));
+          } catch {}
+          navigateTo('quran');
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            localStorage.setItem('thabat_last_quran_page', lastQuranPage.toString());
+            try {
+              window.dispatchEvent(new CustomEvent('thabat_navigate_page', { detail: lastQuranPage }));
+            } catch {}
+            navigateTo('quran');
+          }
+        }}
+        className="w-full min-h-[72px] p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] transition-all flex items-center justify-between gap-3 shadow-xs cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+        aria-label={lang === 'ar' ? 'أكمل من حيث توقفت' : 'Continue reading'}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0">
+            <BookOpen className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 text-start">
+            <span className="text-[11px] font-bold text-[var(--accent-fg)] uppercase tracking-wider block">
+              {lang === 'ar' ? 'أكمل من حيث توقفت' : 'Continue reading'}
+            </span>
+            <h4 className="font-amiri font-bold text-base text-[var(--text)] truncate">
+              {lang === 'ar' ? `سورة ${continueSurah.nameAr}` : `Surah ${continueSurah.nameEn}`}
+              <span className="font-sans text-xs font-normal text-[var(--text-muted)] ms-2">
+                ({lang === 'ar' ? `ص ${lastQuranPage} • الجزء ${continueJuz.number}` : `p. ${lastQuranPage} • Juz ${continueJuz.number}`})
+              </span>
+            </h4>
+            {formattedLastRead && (
+              <span className="text-[10px] text-[var(--text-muted)] block truncate">
+                {lang === 'ar' ? `آخر قراءة: ${formattedLastRead}` : `Last read: ${formattedLastRead}`}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0 text-xs font-bold text-[var(--accent-fg)]">
+          <span>{lang === 'ar' ? 'متابعة' : 'Resume'}</span>
+          {isRTL ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+        </div>
+      </div>
+
       {/* =====================================================================
           TOP HEADER / STATS BANNER
           Quick streak counter, daily motivational Ayah, and Card Share button
           ===================================================================== */}
-      <div className="bg-gradient-to-br from-[#123F35] via-[#164E41] to-[#0D3028] text-white rounded-3xl p-6 sm:p-7 shadow-md relative overflow-hidden border border-[#D8BD7B]/30">
+      <div className="bg-[image:var(--hero-bg)] text-[var(--on-hero)] rounded-3xl p-6 sm:p-7 shadow-md relative overflow-hidden border border-[var(--hero-border)]">
         <div className="relative z-10 space-y-3">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#1D5B4D]/70 text-[#FAF4EB] border border-[#D8BD7B]/30 backdrop-blur-md font-tajawal">
-              <Sparkles className="w-3.5 h-3.5 text-[#D8BD7B] animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--hero-pill-bg)] text-[var(--hero-pill-text)] border border-[var(--hero-pill-border)] font-tajawal">
+              <Sparkles className="w-3.5 h-3.5" />
               <span>{lang === 'ar' ? 'آية وتذكرة اليوم' : 'Daily Contemplation'}</span>
             </span>
 
@@ -317,28 +429,28 @@ export const ThabatiScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowVerseShareModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-[#FAF4EB]/20 hover:bg-[#FAF4EB]/30 text-[#FAF4EB] border border-[#D8BD7B]/40 transition-all cursor-pointer min-h-[36px] active:scale-95 shadow-xs font-tajawal"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-[var(--hero-pill-bg)] hover:opacity-90 text-[var(--hero-pill-text)] border border-[var(--hero-pill-border)] transition-all cursor-pointer min-h-[36px] active:scale-95 shadow-xs font-tajawal"
                 title={lang === 'ar' ? 'مشاركة الآية كبطاقة منسقة' : 'Share verse card'}
                 aria-label={lang === 'ar' ? 'مشاركة الآية' : 'Share verse'}
               >
-                <Share2 className="w-3.5 h-3.5 text-[#D8BD7B]" />
+                <Share2 className="w-3.5 h-3.5" />
                 <span>{lang === 'ar' ? 'مشاركة كبطاقة' : 'Share Card'}</span>
               </button>
 
-              <div className="flex items-center gap-1.5 bg-black/30 px-3.5 py-1.5 rounded-full text-xs text-[#D8BD7B] font-bold border border-[#D8BD7B]/30 shadow-inner">
-                <Flame className="w-4 h-4 text-[#D8BD7B] fill-[#D8BD7B]" />
+              <div className="flex items-center gap-1.5 bg-[var(--hero-pill-bg)] px-3.5 py-1.5 rounded-full text-xs text-[var(--hero-pill-text)] font-bold border border-[var(--hero-pill-border)]">
+                <Flame className="w-4 h-4 fill-current" />
                 <span className="font-mono">{streaks.currentStreak} {t('days')}</span>
               </div>
             </div>
           </div>
 
-          <p className="text-lg sm:text-xl font-amiri font-bold leading-relaxed pt-1 text-[#FAF4EB]">
+          <p className="text-lg sm:text-xl font-amiri font-bold leading-relaxed pt-1 text-[var(--on-hero)]">
             «{lang === 'ar' ? inspiration.textAr : inspiration.textEn}»
           </p>
 
-          <div className="flex items-center justify-between text-xs text-emerald-100/90 font-medium pt-1 font-tajawal">
+          <div className="flex items-center justify-between text-xs text-[var(--on-hero-muted)] font-medium pt-1 font-tajawal gap-2 flex-wrap">
             <span>{lang === 'ar' ? inspiration.referenceAr : inspiration.referenceEn}</span>
-            <span className="text-[11px] bg-white/15 px-2.5 py-0.5 rounded-full text-[#FAF4EB]">
+            <span className="text-[11px] bg-[var(--hero-pill-bg)] border border-[var(--hero-pill-border)] px-2.5 py-0.5 rounded-full text-[var(--hero-pill-text)]">
               {streaks.currentStreak >= 3
                 ? (profile.name?.trim() ? (lang === 'ar' ? `ثبات مستمر يا ${profile.name.trim()} 🌿` : `Keep steadfast, ${profile.name.trim()} 🌿`) : (lang === 'ar' ? 'ثبات مستمر بحمد الله 🌿' : 'Steadfast by Allah\'s grace 🌿'))
                 : (profile.name?.trim() ? (lang === 'ar' ? `استعن بالله يا ${profile.name.trim()} ✨` : `Seek Allah's help, ${profile.name.trim()} ✨`) : (lang === 'ar' ? 'استعن بالله واثبت ✨' : 'Seek Allah\'s help & stay steadfast ✨'))}
@@ -363,22 +475,22 @@ export const ThabatiScreen: React.FC = () => {
             setShowQiblaModal(true);
           }
         }}
-        className="spiritual-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs border border-[#D8BD7B]/40 hover:border-[#D8BD7B] transition-all cursor-pointer group active:scale-[0.99] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 font-tajawal bg-gradient-to-r from-emerald-950/5 via-transparent to-amber-950/5"
+        className="spiritual-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs border border-[var(--border)] hover:border-[var(--border-strong)] transition-all cursor-pointer group active:scale-[0.99] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 font-tajawal"
       >
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#123F35] dark:bg-emerald-600 text-[#D8BD7B] dark:text-[#FAF4EB] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
-            <Compass className="w-6 h-6 animate-pulse" />
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[var(--icon-tile-primary-bg)] text-[var(--icon-tile-primary-fg)] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+            <Compass className="w-6 h-6" />
           </div>
           <div className="space-y-0.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm sm:text-base font-bold text-[#123F35] dark:text-[#F1F5F9]">
+              <h3 className="text-sm sm:text-base font-bold text-[var(--text)]">
                 {lang === 'ar' ? 'بوصلة اتجاه القبلة الشريفة' : 'Qibla Finder Compass'}
               </h3>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#EADBCC] dark:bg-[#15223E] text-[#123F35] dark:text-emerald-300 font-mono border border-[#D8BD7B]/30">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--badge-bg)] text-[var(--badge-text)] font-mono border border-[var(--badge-border)]">
                 {qiblaBearing}° {lang === 'ar' ? 'نحو الكعبة' : 'to Kaaba'}
               </span>
             </div>
-            <p className="text-xs text-[#5A6D65] dark:text-[#94A3B8]">
+            <p className="text-xs text-[var(--text-muted)]">
               {lang === 'ar'
                 ? `${prayerSettings.cityNameAr || prayerSettings.cityName} · تبعد ${makkahDistance.toLocaleString()} كم عن المسجد الحرام`
                 : `${prayerSettings.cityName} · ${makkahDistance.toLocaleString()} km from Makkah Al-Mukarramah`}
@@ -393,9 +505,9 @@ export const ThabatiScreen: React.FC = () => {
               e.stopPropagation();
               setShowQiblaModal(true);
             }}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#123F35] hover:bg-[#195447] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-[#FAF4EB] text-xs font-bold transition-all shadow-xs active:scale-95 cursor-pointer flex items-center gap-1.5"
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-xs active:scale-95 cursor-pointer flex items-center gap-1.5"
           >
-            <Compass className="w-4 h-4 text-[#D8BD7B] dark:text-[#FAF4EB]" />
+            <Compass className="w-4 h-4" />
             <span>{lang === 'ar' ? 'فتح البوصلة' : 'Open Compass'}</span>
           </button>
         </div>
@@ -407,7 +519,7 @@ export const ThabatiScreen: React.FC = () => {
           ===================================================================== */}
       <div className="space-y-3">
         <div className="mb-3 px-1">
-          <h3 className="text-xs font-bold text-[#5A6D65] dark:text-[#94A3B8] font-tajawal leading-normal">
+          <h3 className="text-xs font-bold text-[var(--text-muted)] font-tajawal leading-normal">
             {lang === 'ar' ? 'وصول سريع ومباشر' : 'Quick Actions'}
           </h3>
         </div>
@@ -417,85 +529,144 @@ export const ThabatiScreen: React.FC = () => {
             type="button"
             onClick={() => setShowGroupKhatmahModal(true)}
             aria-label={lang === 'ar' ? 'الختمة الجماعية' : 'Group Khatmah'}
-            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 hover:border-[#D8BD7B]/60 transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0"
+            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 border border-[var(--border)] hover:border-[var(--border-strong)] transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#EADBCC] dark:bg-[#15223E] text-[#123F35] dark:text-[#D8BD7B] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <Users className="w-5 h-5 text-[#123F35] dark:text-[#D8BD7B]" />
+            <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Users className="w-5 h-5" />
             </div>
-            <div className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal line-clamp-2 leading-snug break-words text-start">
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug break-words text-start">
                 {lang === 'ar' ? 'الختمة الجماعية' : 'Group Khatmah'}
               </span>
-              <span className="block text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal line-clamp-1 mt-0.5">
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-1 mt-0.5">
                 {lang === 'ar' ? 'قراءة ومشاركة' : 'Read & Share'}
               </span>
             </div>
           </button>
 
-          {/* Card 2: المسبحة والأذكار */}
+          {/* Card 2: الأحاديث */}
           <button
             type="button"
-            onClick={() => navigateTo('dhikr')}
-            aria-label={lang === 'ar' ? 'المسبحة والأذكار' : 'Dhikr & Rosary'}
-            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 hover:border-[#D8BD7B]/60 transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0"
+            onClick={() => navigateTo('hadith')}
+            aria-label={lang === 'ar' ? 'الأحاديث' : 'Hadith'}
+            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 border border-[var(--border)] hover:border-[var(--border-strong)] transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#EADBCC] dark:bg-[#15223E] text-[#123F35] dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <HeartHandshake className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <BookMarked className="w-5 h-5" />
             </div>
-            <div className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal line-clamp-2 leading-snug break-words text-start">
-                {lang === 'ar' ? 'المسبحة والأذكار' : 'Dhikr & Rosary'}
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-1 leading-snug break-words text-start">
+                {lang === 'ar' ? 'الأحاديث' : 'Hadith'}
               </span>
-              <span className="block text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal line-clamp-1 mt-0.5">
-                {lang === 'ar' ? 'تسبيح واستغفار' : 'Praise & Tasbeeh'}
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-1 mt-0.5">
+                {lang === 'ar' ? 'من هدي النبي ﷺ' : 'Prophetic Guidance'}
               </span>
             </div>
           </button>
 
-          {/* Card 3: حالات دينية */}
+          {/* Card 3: الأحاديث القدسية */}
+          <button
+            type="button"
+            onClick={() => navigateTo('hadith-qudsi')}
+            aria-label={lang === 'ar' ? 'الأحاديث القدسية' : 'Hadith Qudsi'}
+            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 border border-[var(--border)] hover:border-[var(--border-strong)] transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <BookOpenText className="w-5 h-5" />
+            </div>
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug break-words text-start">
+                {lang === 'ar' ? 'الأحاديث القدسية' : 'Hadith Qudsi'}
+              </span>
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-1 mt-0.5">
+                {lang === 'ar' ? 'أحاديث يرويها النبي ﷺ عن ربّه' : 'Narrated by the Prophet ﷺ from Allah'}
+              </span>
+            </div>
+          </button>
+
+          {/* Card 4: قصص الأنبياء */}
+          <button
+            type="button"
+            onClick={() => navigateTo('prophets')}
+            aria-label={t('prophetsStories')}
+            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 border border-[var(--border)] hover:border-[var(--border-strong)] transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <ScrollText className="w-5 h-5" />
+            </div>
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug break-words text-start">
+                {t('prophetsStories')}
+              </span>
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-1 mt-0.5">
+                {t('prophetsCardSubtitle')}
+              </span>
+            </div>
+          </button>
+
+          {/* Conditional Card: السيرة النبوية (hidden until validated seerah events exist) */}
+          {hasValidSeerah && (
+            <button
+              type="button"
+              onClick={() => navigateTo('seerah')}
+              aria-label={t('propheticSeerah')}
+              className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 border border-[var(--border)] hover:border-[var(--border-strong)] transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            >
+              <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <History className="w-5 h-5" />
+              </div>
+              <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+                <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug break-words text-start">
+                  {t('propheticSeerah')}
+                </span>
+                <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-1 mt-0.5">
+                  {t('seerahCardSubtitle')}
+                </span>
+              </div>
+            </button>
+          )}
+
+          {/* Card: حالات دينية */}
           <button
             type="button"
             onClick={() => setShowQuotesModal(true)}
             aria-label={lang === 'ar' ? 'حالات دينية' : 'Islamic Quotes'}
-            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 hover:border-[#D8BD7B]/60 transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0"
+            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 border border-[var(--border)] hover:border-[var(--border-strong)] transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#EADBCC] dark:bg-[#15223E] text-[#123F35] dark:text-[#D8BD7B] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <Sparkles className="w-5 h-5 text-[#B28F42] dark:text-[#D8BD7B]" />
+            <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Sparkles className="w-5 h-5" />
             </div>
-            <div className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal line-clamp-2 leading-snug break-words text-start">
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug break-words text-start">
                 {lang === 'ar' ? 'حالات دينية' : 'Islamic Quotes'}
               </span>
-              <span className="block text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal line-clamp-1 mt-0.5">
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-1 mt-0.5">
                 {lang === 'ar' ? 'نسخ ومشاركة' : 'Copy & Share'}
               </span>
             </div>
           </button>
 
-          {/* Card 4: سجل الثبات */}
+          {/* Card: سجل الثبات */}
           <button
             type="button"
             onClick={() => navigateTo('progress')}
             aria-label={lang === 'ar' ? 'سجل الثبات' : 'My Progress'}
-            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 hover:border-[#D8BD7B]/60 transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0"
+            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 border border-[var(--border)] hover:border-[var(--border-strong)] transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#EADBCC] dark:bg-[#15223E] text-[#123F35] dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <TrendingUp className="w-5 h-5" />
             </div>
-            <div className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal line-clamp-2 leading-snug break-words text-start">
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug break-words text-start">
                 {lang === 'ar' ? 'سجل الثبات' : 'My Progress'}
               </span>
-              <span className="block text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal line-clamp-1 mt-0.5">
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-1 mt-0.5">
                 {lang === 'ar' ? 'الخرائط والإحصاء' : 'Heatmap & Stats'}
               </span>
             </div>
           </button>
-        </div>
 
-        {/* Growth & Engagement Interactive Modules Bar */}
-        <div className="grid grid-cols-1 min-[340px]:grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-          {/* Card 5: Story Card Exporter */}
+          {/* Card: Story Card Exporter */}
           <button
             type="button"
             onClick={() => {
@@ -509,77 +680,194 @@ export const ThabatiScreen: React.FC = () => {
               setShowStoryExporter(true);
             }}
             aria-label={lang === 'ar' ? 'منشئ الستوري' : 'Story Mode'}
-            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 hover:border-[#D8BD7B]/60 transition-all cursor-pointer group text-start active:scale-98 border border-[#D8BD7B]/30 overflow-hidden min-w-0"
+            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 border border-[var(--border)] hover:border-[var(--border-strong)] transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           >
-            <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <Camera className="w-5 h-5 text-amber-500" />
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Camera className="w-5 h-5" />
             </div>
-            <div className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal line-clamp-2 leading-snug break-words text-start">
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug break-words text-start">
                 {lang === 'ar' ? 'منشئ الستوري' : 'Story Mode'}
               </span>
-              <span className="block text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal line-clamp-1 mt-0.5">
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-1 mt-0.5">
                 {lang === 'ar' ? 'بطاقات 9:16' : 'Status & Stories'}
               </span>
             </div>
           </button>
 
-          {/* Card 6: Milestones & Streak Shields */}
+          {/* Card: Milestones & Streak Shields (full-width on odd count to prevent empty grid slot) */}
           <button
             type="button"
             onClick={() => setShowMilestonesModal(true)}
             aria-label={lang === 'ar' ? 'أوسمة ودروع' : 'Shields & Badges'}
-            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 hover:border-[#D8BD7B]/60 transition-all cursor-pointer group text-start active:scale-98 border border-[#D8BD7B]/30 overflow-hidden min-w-0"
+            className={`spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 border border-[var(--border)] hover:border-[var(--border-strong)] transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
+              hasValidSeerah ? 'col-span-1 min-[340px]:col-span-2 sm:col-span-2' : ''
+            }`}
           >
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-xl bg-[var(--success-soft)] text-[var(--success)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <Shield className="w-5 h-5" />
             </div>
-            <div className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal line-clamp-2 leading-snug break-words text-start">
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug break-words text-start">
                 {lang === 'ar' ? 'أوسمة ودروع' : 'Shields & Badges'}
               </span>
-              <span className="block text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal line-clamp-1 mt-0.5">
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-1 mt-0.5">
                 {lang === 'ar' ? 'حماية الاستمرار' : 'Streak Protection'}
               </span>
             </div>
           </button>
+        </div>
+      </div>
 
-          {/* Card 7: Homescreen Widgets Hub */}
-          <button
-            type="button"
-            onClick={() => setShowWidgetsModal(true)}
-            aria-label={lang === 'ar' ? 'ودجات الشاشة' : 'Screen Widgets'}
-            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 hover:border-[#D8BD7B]/60 transition-all cursor-pointer group text-start active:scale-98 border border-[#D8BD7B]/30 overflow-hidden min-w-0"
-          >
-            <div className="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <LayoutGrid className="w-5 h-5" />
+      {/* =====================================================================
+          SECTION: "الأسئلة والتحديات" (One Main Entry Card to Games Library)
+          Directly below Quick Access cards, directly above Daily Routine
+          ===================================================================== */}
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => navigateTo('games')}
+          aria-label={lang === 'ar' ? 'الأسئلة والتحديات' : 'Quizzes & Challenges'}
+          className="w-full spiritual-card p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-[var(--border)] hover:border-[var(--border-strong)] transition-all cursor-pointer group text-start active:scale-99 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-hidden relative focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+        >
+          {/* Left / Start Content */}
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--icon-tile-primary-bg)] text-[var(--icon-tile-primary-fg)] flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+              <Brain className="w-6 h-6" />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal line-clamp-2 leading-snug break-words text-start">
-                {lang === 'ar' ? 'ودجات الشاشة' : 'Screen Widgets'}
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-base sm:text-lg font-bold text-[var(--text)] font-tajawal group-hover:text-[var(--accent-fg)] transition-colors">
+                  {lang === 'ar' ? 'الأسئلة والتحديات' : 'Quizzes & Challenges'}
+                </h3>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--badge-bg)] text-[var(--badge-text)] font-tajawal border border-[var(--badge-border)] shrink-0">
+                  <Gamepad2 className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? '8 ألعاب' : '8 Games'}</span>
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] font-tajawal line-clamp-1 mt-0.5">
+                {lang === 'ar' ? 'اختبر معلوماتك واكتسب معرفة جديدة.' : 'Test your knowledge and gain new wisdom.'}
+              </p>
+            </div>
+          </div>
+
+          {/* Right / End Call-to-action */}
+          <div className="flex items-center justify-end gap-1.5 shrink-0 self-end sm:self-center pt-1 sm:pt-0">
+            <span className="text-xs sm:text-sm font-bold text-[var(--accent-fg)] font-tajawal group-hover:underline flex items-center gap-1">
+              <span>{lang === 'ar' ? 'استكشف الآن' : 'Explore Now'}</span>
+              <ChevronLeft className="w-4 h-4 rtl:rotate-0 ltr:rotate-180 group-hover:-translate-x-1 rtl:group-hover:-translate-x-1 ltr:group-hover:translate-x-1 transition-transform" />
+            </span>
+          </div>
+        </button>
+      </div>
+
+      {/* =====================================================================
+          SECTION: "المكتبة الإسلامية" (Islamic Knowledge Library)
+          ===================================================================== */}
+      <div className="space-y-3 pt-1 font-tajawal">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <div className="w-9 h-9 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 mt-0.5">
+              <Library className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-bold text-[var(--text)] font-tajawal leading-snug">
+                {t('islamicLibrary')}
+              </h2>
+              <p className="text-xs text-[var(--text-muted)] font-tajawal line-clamp-2 leading-snug mt-0.5">
+                {t('islamicLibrarySubtitle')}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigateTo('library')}
+            className="text-xs font-bold text-[var(--accent-fg)] hover:underline flex items-center gap-1 cursor-pointer font-tajawal py-1 min-h-[36px] shrink-0"
+            aria-label={t('exploreLibrary')}
+          >
+            <span>{t('exploreLibrary')}</span>
+            <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-3">
+          {/* 1. أسماء الله الحسنى */}
+          <button
+            type="button"
+            onClick={() => navigateTo('asma-allah')}
+            aria-label={t('asmaAllahTitle')}
+            className="spiritual-card h-full min-h-[84px] p-3.5 rounded-2xl border border-[var(--border)] hover:border-[var(--border-strong)] flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug text-start">
+                {t('asmaAllahTitle')}
               </span>
-              <span className="block text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal line-clamp-1 mt-0.5">
-                {lang === 'ar' ? 'عناصر واختصارات' : 'Home Shortcuts'}
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-2 leading-snug mt-0.5">
+                {t('asmaAllahSubtitle')}
               </span>
             </div>
           </button>
 
-          {/* Card 8: Spiritual Notifications */}
+          {/* 2. السيرة النبوية */}
           <button
             type="button"
-            onClick={() => setShowNotificationsModal(true)}
-            aria-label={lang === 'ar' ? 'التنبيهات الإيمانية' : 'Spiritual Alerts'}
-            className="spiritual-card min-h-[72px] p-3 rounded-2xl flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 hover:border-[#D8BD7B]/60 transition-all cursor-pointer group text-start active:scale-98 border border-[#D8BD7B]/30 overflow-hidden min-w-0"
+            onClick={() => navigateTo('prophetic-seerah')}
+            aria-label={t('seerahBookTitle')}
+            className="spiritual-card h-full min-h-[84px] p-3.5 rounded-2xl border border-[var(--border)] hover:border-[var(--border-strong)] flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0"
           >
-            <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <Bell className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <BookOpen className="w-5 h-5" />
             </div>
-            <div className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal line-clamp-2 leading-snug break-words text-start">
-                {lang === 'ar' ? 'التنبيهات الإيمانية' : 'Spiritual Alerts'}
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug text-start">
+                {t('seerahBookTitle')}
               </span>
-              <span className="block text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal line-clamp-1 mt-0.5">
-                {lang === 'ar' ? 'تذكير بالصلوات' : 'Adhan & Adhkar'}
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-2 leading-snug mt-0.5">
+                {t('seerahBookSubtitle')}
+              </span>
+            </div>
+          </button>
+
+          {/* 3. موسوعة الفقه الميسّر */}
+          <button
+            type="button"
+            onClick={() => navigateTo('fiqh')}
+            aria-label={t('fiqhTitle')}
+            className="spiritual-card h-full min-h-[84px] p-3.5 rounded-2xl border border-[var(--border)] hover:border-[var(--border-strong)] flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Scale className="w-5 h-5" />
+            </div>
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug text-start">
+                {t('fiqhTitle')}
+              </span>
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-2 leading-snug mt-0.5">
+                {t('fiqhSubtitle')}
+              </span>
+            </div>
+          </button>
+
+          {/* 4. دفتر التدبّر */}
+          <button
+            type="button"
+            onClick={() => navigateTo('tadabbur')}
+            aria-label={t('tadabburTitle')}
+            className="spiritual-card h-full min-h-[84px] p-3.5 rounded-2xl border border-[var(--border)] hover:border-[var(--border-strong)] flex flex-col items-start min-[400px]:flex-row min-[400px]:items-center gap-3 transition-all cursor-pointer group text-start active:scale-98 overflow-hidden min-w-0"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <NotebookPen className="w-5 h-5" />
+            </div>
+            <div className="w-full min-[400px]:w-auto min-w-0 flex-1">
+              <span className="block max-w-full text-sm font-bold text-[var(--text)] font-tajawal line-clamp-2 leading-snug text-start">
+                {t('tadabburTitle')}
+              </span>
+              <span className="block max-w-full text-xs text-[var(--text-muted)] font-tajawal line-clamp-2 leading-snug mt-0.5">
+                {t('tadabburSubtitle')}
               </span>
             </div>
           </button>
@@ -594,14 +882,14 @@ export const ThabatiScreen: React.FC = () => {
         {/* Section Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-9 h-9 rounded-xl bg-[#EADBCC] dark:bg-[#15223E] text-[#123F35] dark:text-emerald-400 border border-[#D8BD7B]/30 flex items-center justify-center font-bold shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] border border-[var(--border-subtle)] flex items-center justify-center font-bold shrink-0">
               ✓
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal truncate">
+              <h2 className="text-lg font-bold text-[var(--text)] font-tajawal truncate">
                 {lang === 'ar' ? 'وردي وعاداتي اليومية' : "Today's Habits & Tasks"}
               </h2>
-              <p className="text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal truncate">
+              <p className="text-xs text-[var(--text-muted)] font-tajawal truncate">
                 {completedCount} من {tasks.length} مهام منجزة اليوم ({progressPercent}%)
               </p>
             </div>
@@ -610,7 +898,7 @@ export const ThabatiScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#123F35] hover:bg-[#195447] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-[#FAF4EB] text-xs font-bold transition-all shadow-xs active:scale-95 cursor-pointer font-tajawal shrink-0"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-xs active:scale-95 cursor-pointer font-tajawal shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>{lang === 'ar' ? 'إضافة ورد' : 'Add Habit'}</span>
@@ -619,16 +907,16 @@ export const ThabatiScreen: React.FC = () => {
 
         {/* Progress Bar */}
         <div className="spiritual-card rounded-2xl p-4 sm:p-5 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#123F35] dark:text-slate-200 font-tajawal">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text)] font-tajawal">
             <span>إنجاز اليوم</span>
-            <span className="font-mono font-bold text-[#123F35] dark:text-emerald-400">
+            <span className="font-mono font-bold text-[var(--primary)]">
               {progressPercent}%
             </span>
           </div>
-          <div className="w-full bg-[#EADBCC]/50 dark:bg-[#1E2D4A] h-2.5 rounded-full overflow-hidden">
+          <div className="w-full bg-[var(--surface-2)] h-2.5 rounded-full overflow-hidden">
             <div
               style={{ width: `${progressPercent}%` }}
-              className="h-full bg-gradient-to-r from-[#123F35] to-[#1D5B4D] dark:from-emerald-600 dark:to-teal-500 rounded-full transition-all duration-500"
+              className="h-full bg-[var(--primary)] rounded-full transition-all duration-500"
             />
           </div>
         </div>
@@ -645,13 +933,13 @@ export const ThabatiScreen: React.FC = () => {
             return (
               <div
                 key={section.id}
-                className="spiritual-card rounded-2xl border border-[#E8DECF] dark:border-[#1E2D4A] overflow-hidden transition-all shadow-2xs"
+                className="spiritual-card rounded-2xl border border-[var(--border)] overflow-hidden transition-all shadow-2xs"
               >
                 {/* Collapsible Section Header Accordion Trigger */}
                 <button
                   type="button"
                   onClick={() => toggleCategory(section.id)}
-                  className="w-full min-h-[48px] p-3.5 sm:p-4 flex items-center justify-between gap-3 bg-[#FAF6EE]/80 dark:bg-[#111D35]/80 hover:bg-[#F4EBDD]/60 dark:hover:bg-[#15223E] transition-colors cursor-pointer select-none text-start"
+                  className="w-full min-h-[48px] p-3.5 sm:p-4 flex items-center justify-between gap-3 bg-[var(--surface)] hover:bg-[var(--surface-2)] transition-colors cursor-pointer select-none text-start"
                   aria-expanded={!isCollapsed}
                 >
                   <div className="flex items-center gap-3">
@@ -661,10 +949,10 @@ export const ThabatiScreen: React.FC = () => {
                       <SectionIcon className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="text-sm sm:text-base font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal">
+                      <h3 className="text-sm sm:text-base font-bold text-[var(--text)] font-tajawal">
                         {lang === 'ar' ? section.titleAr : section.titleEn}
                       </h3>
-                      <span className="text-[11px] text-[#5A6D65] dark:text-[#94A3B8] font-tajawal block">
+                      <span className="text-[11px] text-[var(--text-muted)] font-tajawal block">
                         {sectionCompletedCount} / {sectionTotalCount} {lang === 'ar' ? 'منجز' : 'completed'}
                       </span>
                     </div>
@@ -673,18 +961,18 @@ export const ThabatiScreen: React.FC = () => {
                   <div className="flex items-center gap-2">
                     {/* Completion status badge */}
                     {isAllCompleted ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] shadow-2xs font-tajawal">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--primary)] text-[var(--on-primary)] shadow-2xs font-tajawal">
                         <Check className="w-3 h-3 stroke-[3]" />
                         <span>{lang === 'ar' ? 'مكتمل' : 'All done'}</span>
                       </span>
                     ) : (
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#EADBCC] dark:bg-[#1E2D4A] text-[#123F35] dark:text-emerald-300 font-mono">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--badge-bg)] text-[var(--badge-text)] border border-[var(--badge-border)] font-mono">
                         {sectionCompletedCount}/{sectionTotalCount}
                       </span>
                     )}
 
                     {/* Chevron toggle icon */}
-                    <div className="w-7 h-7 rounded-lg flex items-center justify-center text-[#5A6D65] dark:text-[#94A3B8]">
+                    <div className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)]">
                       <ChevronDown
                         className={`w-4 h-4 transition-transform duration-200 ${
                           isCollapsed ? '-rotate-90 rtl:rotate-90' : 'rotate-0'
@@ -696,9 +984,9 @@ export const ThabatiScreen: React.FC = () => {
 
                 {/* Collapsible Content */}
                 {!isCollapsed && (
-                  <div className="p-3 sm:p-4 space-y-2.5 border-t border-[#E8DECF]/80 dark:border-[#1E2D4A]/80 bg-white/70 dark:bg-[#0B1325]/30">
+                  <div className="p-3 sm:p-4 space-y-2.5 border-t border-[var(--border-subtle)] bg-[var(--bg)]/60">
                     {section.tasks.length === 0 ? (
-                      <p className="text-xs text-[#5A6D65] dark:text-[#94A3B8] py-2 text-center font-tajawal">
+                      <p className="text-xs text-[var(--text-muted)] py-2 text-center font-tajawal">
                         {lang === 'ar' ? 'لا توجد أوراد مضافة في هذه الفئة حالياً' : 'No habits in this category yet'}
                       </p>
                     ) : (
@@ -712,8 +1000,8 @@ export const ThabatiScreen: React.FC = () => {
                             key={task.id}
                             className={`flex items-center justify-between p-3.5 sm:p-4 rounded-2xl border transition-all ${
                               isFinished
-                                ? 'bg-[#F4EBDD]/50 dark:bg-[#111D35]/70 border-[#D8BD7B]/40 dark:border-emerald-800/40 text-[#152A23] dark:text-[#E2E8F0]'
-                                : 'bg-white dark:bg-[#111D35] border-[#E8DECF] dark:border-[#1E2D4A] text-[#152A23] dark:text-[#F1F5F9] hover:border-[#D8BD7B]/60 dark:hover:border-slate-700 shadow-2xs'
+                                ? 'bg-[var(--surface-soft)] border-[var(--border-subtle)] text-[var(--text)]'
+                                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] shadow-2xs'
                             }`}
                           >
                             <div
@@ -723,7 +1011,7 @@ export const ThabatiScreen: React.FC = () => {
                               <button
                                 type="button"
                                 aria-label={isFinished ? 'Mark incomplete' : 'Mark complete'}
-                                className={`min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer`}
+                                className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   toggleTask(task.id);
@@ -732,8 +1020,8 @@ export const ThabatiScreen: React.FC = () => {
                                 <div
                                   className={`w-7 h-7 rounded-xl flex items-center justify-center transition-all ${
                                     isFinished
-                                      ? 'bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] shadow-xs scale-105'
-                                      : 'border-2 border-[#D8BD7B]/70 dark:border-slate-500 text-transparent hover:border-[#123F35] dark:hover:border-emerald-400 bg-white/70 dark:bg-slate-800/70'
+                                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs scale-105'
+                                      : 'border-2 border-[var(--border)] text-transparent hover:border-[var(--primary)] bg-[var(--surface-2)]'
                                   }`}
                                 >
                                   <Check className="w-4 h-4 stroke-[3]" />
@@ -743,13 +1031,13 @@ export const ThabatiScreen: React.FC = () => {
                               <div className="flex-1">
                                 <h4
                                   className={`text-sm sm:text-base font-tajawal font-bold ${
-                                    isFinished ? 'line-through text-[#5A6D65] dark:text-slate-400 decoration-[#D8BD7B]/70' : 'text-[#123F35] dark:text-[#F1F5F9]'
+                                    isFinished ? 'line-through text-[var(--text-muted)] decoration-[var(--accent-fg)]' : 'text-[var(--text)]'
                                   }`}
                                 >
                                   {lang === 'ar' ? task.titleAr : task.title}
                                 </h4>
                                 {hasCounter && (
-                                  <span className="inline-block mt-0.5 text-xs text-[#5A6D65] dark:text-[#94A3B8] font-mono">
+                                  <span className="inline-block mt-0.5 text-xs text-[var(--text-muted)] font-mono">
                                     <span dir="ltr" className="inline-block" style={{ unicodeBidi: 'isolate' }}>
                                       {currentCount} / {task.targetCount}
                                     </span>{' '}
@@ -764,7 +1052,7 @@ export const ThabatiScreen: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => incrementTaskCount(task.id, 1)}
-                                  className="min-h-[44px] min-w-[44px] px-3 py-1.5 text-xs font-bold rounded-xl bg-[#EADBCC] dark:bg-[#15223E] text-[#123F35] dark:text-emerald-300 hover:bg-[#D8BD7B]/30 border border-[#D8BD7B]/30 transition-colors flex items-center justify-center font-mono cursor-pointer"
+                                  className="min-h-[44px] min-w-[44px] px-3 py-1.5 text-xs font-bold rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] hover:bg-[var(--surface-2)] border border-[var(--border-subtle)] transition-colors flex items-center justify-center font-mono cursor-pointer"
                                 >
                                   +1
                                 </button>
@@ -773,7 +1061,7 @@ export const ThabatiScreen: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleStartEdit(task)}
-                                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-emerald-600 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer"
+                                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--primary)] rounded-xl hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
                                 title={lang === 'ar' ? 'تعديل الورد أو العادة' : 'Edit Habit'}
                                 aria-label={lang === 'ar' ? 'تعديل الورد' : 'Edit Habit'}
                               >
@@ -783,7 +1071,7 @@ export const ThabatiScreen: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => deleteTask(task.id)}
-                                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] rounded-xl hover:bg-[var(--danger-soft)] transition-colors cursor-pointer"
                                 title="حذف الورد"
                                 aria-label="حذف الورد"
                               >
@@ -809,14 +1097,14 @@ export const ThabatiScreen: React.FC = () => {
       <div className="space-y-4 pt-2 font-tajawal">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-400 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center font-bold">
               <Trophy className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-tajawal">
+              <h2 className="text-lg font-bold text-[var(--text)] font-tajawal">
                 {lang === 'ar' ? 'التحديات الإيمانية' : 'Spiritual Challenges'}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-tajawal">
+              <p className="text-xs text-[var(--text-muted)] font-tajawal">
                 {completedChallengesCount} {lang === 'ar' ? 'تحديات منجزة من' : 'completed of'} {challenges.length}
               </p>
             </div>
@@ -825,8 +1113,9 @@ export const ThabatiScreen: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setShowAllChallengesModal(true)}
-              className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer font-tajawal py-1 min-h-[36px]"
+              onClick={() => navigateTo('challenges')}
+              className="text-xs font-bold text-[var(--accent-fg)] hover:underline flex items-center gap-1 cursor-pointer font-tajawal py-1 min-h-[36px]"
+              aria-label={lang === 'ar' ? 'الانتقال إلى صفحة التحديات' : 'Go to Challenges Screen'}
             >
               <span>{lang === 'ar' ? 'عرض الكل' : 'View All'}</span>
               <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180" />
@@ -855,14 +1144,14 @@ export const ThabatiScreen: React.FC = () => {
                   onClick={() => setSelectedChallengeId(c.id)}
                   className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                     isSelected
-                      ? 'bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] shadow-xs ring-1 ring-[#D8BD7B]'
-                      : 'bg-[#FAF6EE] dark:bg-[#15223E] text-[#5A6D65] dark:text-[#94A3B8] border border-[#E8DECF] dark:border-[#1E2D4A] hover:bg-[#EADBCC]'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs border border-[var(--border-strong)]'
+                      : 'bg-[var(--surface-2)] text-[var(--text-muted)] border border-[var(--border)] hover:text-[var(--text)]'
                   }`}
                 >
                   {isDone ? (
-                    <Check className="w-3 h-3 text-[#D8BD7B] stroke-[3]" />
+                    <Check className="w-3 h-3 stroke-[3]" />
                   ) : isStarted ? (
-                    <Flame className="w-3 h-3 text-[#D8BD7B]" />
+                    <Flame className="w-3 h-3" />
                   ) : null}
                   <span>{lang === 'ar' ? c.titleAr : c.title}</span>
                 </button>
@@ -890,31 +1179,31 @@ export const ThabatiScreen: React.FC = () => {
             <div
               className={`w-full spiritual-card rounded-2xl sm:rounded-3xl p-5 sm:p-6 shadow-xs border transition-all space-y-4 ${
                 isComplete
-                  ? 'border-[#D8BD7B] dark:border-emerald-700/60 ring-2 ring-[#D8BD7B]/20'
-                  : 'border-[#E8DECF] dark:border-[#1E2D4A] hover:border-[#D8BD7B]/50'
+                  ? 'border-[var(--border-strong)] ring-2 ring-[var(--accent-soft)]'
+                  : 'border-[var(--border)] hover:border-[var(--border-strong)]'
               }`}
             >
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap font-tajawal">
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#EADBCC] dark:bg-[#15223E] text-[#123F35] dark:text-emerald-300 border border-[#D8BD7B]/30 font-mono">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--badge-bg)] text-[var(--badge-text)] border border-[var(--badge-border)] font-mono">
                       {challenge.daysTotal} {t('days')}
                     </span>
 
                     {isComplete ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] shadow-xs">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--primary)] text-[var(--on-primary)] shadow-xs">
                         <Check className="w-3 h-3 stroke-[3]" />
                         <span>{t('completedChallenge')}</span>
                       </span>
                     ) : isStarted ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FAF6EE] dark:bg-emerald-950/60 text-[#123F35] dark:text-emerald-300 border border-[#D8BD7B]/30">
-                        <Flame className="w-3 h-3 text-[#D8BD7B]" />
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--accent-soft)] text-[var(--accent-soft-text)] border border-[var(--border-subtle)]">
+                        <Flame className="w-3 h-3" />
                         <span>{t('activeChallenge')}</span>
                       </span>
                     ) : null}
                   </div>
 
-                  <h3 className="text-base sm:text-lg font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal">
+                  <h3 className="text-base sm:text-lg font-bold text-[var(--text)] font-tajawal">
                     {lang === 'ar' ? challenge.titleAr : challenge.title}
                   </h3>
                 </div>
@@ -924,7 +1213,7 @@ export const ThabatiScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => startChallenge(challenge.id)}
-                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#123F35] hover:bg-[#195447] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-[#FAF4EB] text-xs font-bold shadow-xs transition-colors cursor-pointer font-tajawal flex items-center justify-center active:scale-95"
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold shadow-xs transition-colors cursor-pointer font-tajawal flex items-center justify-center active:scale-95"
                     >
                       {t('startChallenge')}
                     </button>
@@ -934,39 +1223,39 @@ export const ThabatiScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => navigateTo('quran')}
-                      className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#F4EBDD] dark:bg-[#15223E] border border-[#D8BD7B]/50 text-[#123F35] dark:text-[#D8BD7B] rounded-xl text-xs font-bold hover:bg-[#EADBCC] cursor-pointer font-tajawal"
+                      className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] rounded-xl text-xs font-bold hover:border-[var(--border-strong)] cursor-pointer font-tajawal"
                       title="فتح المصحف الشريف"
                     >
-                      <BookOpen className="w-4 h-4 text-[#123F35] dark:text-[#D8BD7B]" />
+                      <BookOpen className="w-4 h-4 text-[var(--accent-fg)]" />
                       <span>{lang === 'ar' ? 'المصحف' : 'Mushaf'}</span>
                     </button>
                   )}
                 </div>
               </div>
 
-              <p className="text-xs sm:text-sm text-[#5A6D65] dark:text-[#94A3B8] font-tajawal leading-relaxed">
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] font-tajawal leading-relaxed">
                 {lang === 'ar' ? challenge.descriptionAr : challenge.description}
               </p>
 
               {/* Progress bar */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-semibold text-[#5A6D65] dark:text-[#94A3B8] font-tajawal">
+                <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-muted)] font-tajawal">
                   <span>التقدم المحرز</span>
-                  <span className="font-mono text-[#123F35] dark:text-emerald-400 font-bold">
+                  <span className="font-mono text-[var(--primary)] font-bold">
                     {challenge.completedDays.length} / {challenge.daysTotal} يوم ({percent}%)
                   </span>
                 </div>
-                <div className="w-full bg-[#EADBCC]/50 dark:bg-[#1E2D4A] h-2.5 rounded-full overflow-hidden">
+                <div className="w-full bg-[var(--surface-2)] h-2.5 rounded-full overflow-hidden">
                   <div
                     style={{ width: `${percent}%` }}
-                    className="h-full bg-gradient-to-r from-[#123F35] to-[#1D5B4D] dark:from-emerald-600 dark:to-teal-500 rounded-full transition-all duration-300"
+                    className="h-full bg-[var(--primary)] rounded-full transition-all duration-300"
                   />
                 </div>
               </div>
 
               {/* Interactive Day Circles - Clean wrapping row, NO inner scrollbars */}
               <div className="pt-2">
-                <span className="text-xs font-semibold text-[#5A6D65] dark:text-[#94A3B8] font-tajawal block mb-2">
+                <span className="text-xs font-semibold text-[var(--text-muted)] font-tajawal block mb-2">
                   {lang === 'ar' ? 'أيام التحدي (اضغط على أي يوم لتسجيل إنجازه):' : 'Challenge days (tap to mark completed):'}
                 </span>
                 <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
@@ -979,8 +1268,8 @@ export const ThabatiScreen: React.FC = () => {
                         onClick={() => toggleChallengeDay(challenge.id, dayNum)}
                         className={`min-w-[44px] min-h-[44px] w-11 h-11 rounded-2xl text-xs font-mono font-bold flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
                           isDone
-                            ? 'bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] shadow-xs scale-105 ring-2 ring-[#D8BD7B]/40'
-                            : 'bg-[#FAF6EE] dark:bg-[#15223E] text-[#5A6D65] dark:text-[#94A3B8] border border-[#E8DECF] dark:border-[#1E2D4A] hover:bg-[#EADBCC] hover:border-[#D8BD7B]/40'
+                            ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs scale-105 ring-2 ring-[var(--accent-soft)]'
+                            : 'bg-[var(--surface-2)] text-[var(--text-muted)] border border-[var(--border)] hover:border-[var(--border-strong)] hover:text-[var(--text)]'
                         }`}
                         title={`اليوم ${dayNum}`}
                         aria-label={`اليوم ${dayNum}`}
@@ -1005,14 +1294,14 @@ export const ThabatiScreen: React.FC = () => {
           ===================================================================== */}
       <div className="space-y-4 pt-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#EADBCC] dark:bg-[#15223E] text-[#123F35] dark:text-emerald-400 border border-[#D8BD7B]/30 flex items-center justify-center font-bold">
+          <div className="w-9 h-9 rounded-xl bg-[var(--icon-tile-bg)] text-[var(--icon-fg)] border border-[var(--border-subtle)] flex items-center justify-center font-bold">
             <TrendingUp className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-[#123F35] dark:text-[#F1F5F9] font-tajawal">
+            <h2 className="text-lg font-bold text-[var(--text)] font-tajawal">
               {lang === 'ar' ? 'مؤشر التقدم والإنجاز' : 'Progress & Analytics'}
             </h2>
-            <p className="text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal">
+            <p className="text-xs text-[var(--text-muted)] font-tajawal">
               تحليل الاستمرارية والثبات على الطاعات
             </p>
           </div>
@@ -1021,33 +1310,33 @@ export const ThabatiScreen: React.FC = () => {
         {/* Quick Stats Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="spiritual-card p-4 rounded-2xl shadow-xs text-center space-y-1">
-            <Flame className="w-5 h-5 text-[#D8BD7B] mx-auto" />
-            <span className="text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal">السلسلة الحالية</span>
-            <p className="text-lg font-bold font-mono text-[#123F35] dark:text-[#F1F5F9]">
+            <Flame className="w-5 h-5 text-[var(--accent-fg)] mx-auto" />
+            <span className="text-xs text-[var(--text-muted)] font-tajawal">السلسلة الحالية</span>
+            <p className="text-lg font-bold font-mono text-[var(--text)]">
               {streaks.currentStreak} {t('days')}
             </p>
           </div>
 
           <div className="spiritual-card p-4 rounded-2xl shadow-xs text-center space-y-1">
-            <Trophy className="w-5 h-5 text-[#B28F42] dark:text-[#D8BD7B] mx-auto" />
-            <span className="text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal">أطول سلسلة</span>
-            <p className="text-lg font-bold font-mono text-[#123F35] dark:text-[#F1F5F9]">
+            <Trophy className="w-5 h-5 text-[var(--accent-fg)] mx-auto" />
+            <span className="text-xs text-[var(--text-muted)] font-tajawal">أطول سلسلة</span>
+            <p className="text-lg font-bold font-mono text-[var(--text)]">
               {streaks.bestStreak} {t('days')}
             </p>
           </div>
 
           <div className="spiritual-card p-4 rounded-2xl shadow-xs text-center space-y-1">
-            <Calendar className="w-5 h-5 text-[#123F35] dark:text-emerald-400 mx-auto" />
-            <span className="text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal">أيام النشاط</span>
-            <p className="text-lg font-bold font-mono text-[#123F35] dark:text-[#F1F5F9]">
+            <Calendar className="w-5 h-5 text-[var(--primary)] mx-auto" />
+            <span className="text-xs text-[var(--text-muted)] font-tajawal">أيام النشاط</span>
+            <p className="text-lg font-bold font-mono text-[var(--text)]">
               {streaks.totalActiveDays} {t('days')}
             </p>
           </div>
 
           <div className="spiritual-card p-4 rounded-2xl shadow-xs text-center space-y-1">
-            <CheckCircle2 className="w-5 h-5 text-[#1D5B4D] dark:text-emerald-400 mx-auto" />
-            <span className="text-xs text-[#5A6D65] dark:text-[#94A3B8] font-tajawal">المهام المنجزة</span>
-            <p className="text-lg font-bold font-mono text-[#123F35] dark:text-[#F1F5F9]">
+            <CheckCircle2 className="w-5 h-5 text-[var(--success)] mx-auto" />
+            <span className="text-xs text-[var(--text-muted)] font-tajawal">المهام المنجزة</span>
+            <p className="text-lg font-bold font-mono text-[var(--text)]">
               {completedTasksCount}
             </p>
           </div>
@@ -1055,9 +1344,9 @@ export const ThabatiScreen: React.FC = () => {
 
         {/* Weekly Activity Tracker */}
         <div className="spiritual-card rounded-2xl p-5 shadow-xs space-y-3">
-          <div className="flex items-center justify-between text-xs font-bold text-[#123F35] dark:text-slate-200 font-tajawal">
+          <div className="flex items-center justify-between text-xs font-bold text-[var(--text)] font-tajawal">
             <span>{lang === 'ar' ? 'النشاط الأسبوعي' : 'Weekly Activity'}</span>
-            <span className="text-[#123F35] dark:text-emerald-400 font-mono font-bold">
+            <span className="text-[var(--primary)] font-mono font-bold">
               {last7Days.filter((d) => d.done).length} / 7 {lang === 'ar' ? 'أيام' : 'days'}
             </span>
           </div>
@@ -1068,15 +1357,15 @@ export const ThabatiScreen: React.FC = () => {
                 <div
                   className={`h-11 rounded-xl flex items-center justify-center font-mono font-bold text-xs transition-all ${
                     item.done
-                      ? 'bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] shadow-xs'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs'
                       : item.isCurrent
-                      ? 'border-2 border-dashed border-[#D8BD7B] text-[#123F35] dark:text-emerald-400 bg-[#FAF6EE] dark:bg-[#15223E]'
-                      : 'bg-[#FAF6EE] dark:bg-[#15223E] text-[#5A6D65] dark:text-[#94A3B8] border border-[#E8DECF] dark:border-[#1E2D4A]'
+                      ? 'border-2 border-dashed border-[var(--border-strong)] text-[var(--accent-fg)] bg-[var(--surface-2)]'
+                      : 'bg-[var(--surface-2)] text-[var(--text-muted)] border border-[var(--border)]'
                   }`}
                 >
                   {item.done ? '✓' : ''}
                 </div>
-                <span className="text-[11px] text-[#5A6D65] dark:text-[#94A3B8] font-medium font-tajawal">
+                <span className="text-[11px] text-[var(--text-muted)] font-medium font-tajawal">
                   {item.label}
                 </span>
               </div>
@@ -1085,26 +1374,25 @@ export const ThabatiScreen: React.FC = () => {
         </div>
       </div>
 
+      {/* ====================================================================
+          DEVELOPER CONTACT CARD (at the bottom of ثباتي page)
+          ==================================================================== */}
+      <DeveloperCard className="mt-8 mb-4" />
+
       {/* Add Task Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                {lang === 'ar' ? 'إضافة عادة أو ورد جديد' : 'Add New Habit / Deed'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <ModalShell
+        open={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        variant="sheet"
+        maxWidthClass="max-w-md"
+        dir={isRTL ? 'rtl' : 'ltr'}
+        title={lang === 'ar' ? 'إضافة عادة أو ورد جديد' : 'Add New Habit / Deed'}
+        bodyClassName="p-5 sm:p-6 space-y-4"
+      >
 
             {/* Quick suggested deeds pills */}
             <div className="space-y-1.5">
-              <span className="text-xs font-semibold text-[#5A6D65] dark:text-slate-400 block">
+              <span className="text-xs font-semibold text-[var(--text-muted)] block">
                 {lang === 'ar' ? 'اقتراحات سريعة لطاعات مأثورة:' : 'Quick Suggested Deeds:'}
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -1147,7 +1435,7 @@ export const ThabatiScreen: React.FC = () => {
                     key={idx}
                     type="button"
                     onClick={() => handleSelectPreset(preset)}
-                    className="min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#FAF6EE] dark:bg-[#15223E] hover:bg-[#EADBCC] text-[#123F35] dark:text-emerald-300 border border-[#E8DECF] dark:border-[#1E2D4A] cursor-pointer transition-colors"
+                    className="min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[var(--surface-2)] hover:border-[var(--border-strong)] text-[var(--text)] border border-[var(--border)] cursor-pointer transition-colors"
                   >
                     + {lang === 'ar' ? preset.titleAr : preset.titleEn}
                   </button>
@@ -1157,7 +1445,7 @@ export const ThabatiScreen: React.FC = () => {
 
             <form onSubmit={handleCreateTask} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1">
                   {lang === 'ar' ? 'عنوان الورد أو العادة' : 'Habit / Deed Title'}
                 </label>
                 <input
@@ -1166,18 +1454,18 @@ export const ThabatiScreen: React.FC = () => {
                   placeholder={lang === 'ar' ? 'مثال: قراءة سورة الملك، صلاة الضحى...' : 'e.g. Read Surah Al-Mulk'}
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] text-sm focus:outline-hidden focus:ring-2 focus:ring-[var(--focus-ring)]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1">
                   {lang === 'ar' ? 'التصنيف' : 'Category'}
                 </label>
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value as any)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500 font-tajawal"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] text-sm focus:outline-hidden focus:ring-2 focus:ring-[var(--focus-ring)] font-tajawal"
                 >
                   <option value="salah">{lang === 'ar' ? 'صلاة ونوافل' : 'Salah & Sunnah'}</option>
                   <option value="quran">{lang === 'ar' ? 'قرآن وتلاوة' : 'Quran'}</option>
@@ -1194,11 +1482,11 @@ export const ThabatiScreen: React.FC = () => {
                   id="hasTargetCheck"
                   checked={hasTarget}
                   onChange={(e) => setHasTarget(e.target.checked)}
-                  className="w-4 h-4 rounded-sm text-emerald-600 focus:ring-emerald-500"
+                  className="w-4 h-4 rounded-sm accent-[var(--primary)] focus:ring-[var(--focus-ring)]"
                 />
                 <label
                   htmlFor="hasTargetCheck"
-                  className="text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
+                  className="text-xs text-[var(--text)] cursor-pointer"
                 >
                   {lang === 'ar' ? 'تحديد عدد مستهدف (مثل 100 مرة أو 5 صفحات)' : 'Target count (e.g. 100 times or 5 pages)'}
                 </label>
@@ -1212,14 +1500,14 @@ export const ThabatiScreen: React.FC = () => {
                     placeholder={lang === 'ar' ? 'العدد المستهدف' : 'Target Count'}
                     value={targetNum}
                     onChange={(e) => setTargetNum(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100"
+                    className="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-sm text-[var(--text)]"
                   />
                   <input
                     type="text"
                     placeholder={lang === 'ar' ? 'الوحدة (مرة / صفحة)' : 'Unit (pages / times)'}
                     value={unitStr}
                     onChange={(e) => setUnitStr(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100"
+                    className="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-sm text-[var(--text)]"
                   />
                 </div>
               )}
@@ -1228,42 +1516,34 @@ export const ThabatiScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="min-h-[44px] px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 text-xs font-bold text-[var(--text-muted)] hover:bg-[var(--surface-2)] rounded-xl cursor-pointer"
                 >
                   {lang === 'ar' ? 'إلغاء' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl shadow-xs cursor-pointer"
+                  className="min-h-[44px] px-5 py-2 text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] rounded-xl shadow-xs cursor-pointer"
                 >
                   {lang === 'ar' ? 'حفظ الورد' : 'Save Habit'}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalShell>
 
       {/* Edit Task Modal */}
-      {editingTask && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                {lang === 'ar' ? 'تعديل الورد أو العادة' : 'Edit Habit / Deed'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingTask(null)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <ModalShell
+        open={Boolean(editingTask)}
+        onClose={() => setEditingTask(null)}
+        variant="sheet"
+        maxWidthClass="max-w-md"
+        dir={isRTL ? 'rtl' : 'ltr'}
+        title={lang === 'ar' ? 'تعديل الورد أو العادة' : 'Edit Habit / Deed'}
+        bodyClassName="p-5 sm:p-6 space-y-4"
+      >
 
             <form onSubmit={handleSaveEdit} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1">
                   {lang === 'ar' ? 'عنوان الورد' : 'Habit Title'}
                 </label>
                 <input
@@ -1271,18 +1551,18 @@ export const ThabatiScreen: React.FC = () => {
                   required
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] text-sm focus:outline-hidden focus:ring-2 focus:ring-[var(--focus-ring)]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1">
                   {lang === 'ar' ? 'التصنيف' : 'Category'}
                 </label>
                 <select
                   value={editCategory}
                   onChange={(e) => setEditCategory(e.target.value as any)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:outline-hidden focus:ring-2 focus:ring-emerald-500 font-tajawal"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] text-sm focus:outline-hidden focus:ring-2 focus:ring-[var(--focus-ring)] font-tajawal"
                 >
                   <option value="salah">{lang === 'ar' ? 'صلاة ونوافل' : 'Salah & Sunnah'}</option>
                   <option value="quran">{lang === 'ar' ? 'قرآن وتلاوة' : 'Quran'}</option>
@@ -1299,11 +1579,11 @@ export const ThabatiScreen: React.FC = () => {
                   id="editHasTargetCheck"
                   checked={editHasTarget}
                   onChange={(e) => setEditHasTarget(e.target.checked)}
-                  className="w-4 h-4 rounded-sm text-emerald-600 focus:ring-emerald-500"
+                  className="w-4 h-4 rounded-sm accent-[var(--primary)] focus:ring-[var(--focus-ring)]"
                 />
                 <label
                   htmlFor="editHasTargetCheck"
-                  className="text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
+                  className="text-xs text-[var(--text)] cursor-pointer"
                 >
                   {lang === 'ar' ? 'تحديد عدد مستهدف' : 'Target count'}
                 </label>
@@ -1317,14 +1597,14 @@ export const ThabatiScreen: React.FC = () => {
                     placeholder={lang === 'ar' ? 'العدد المستهدف' : 'Target Count'}
                     value={editTargetNum}
                     onChange={(e) => setEditTargetNum(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100"
+                    className="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-sm text-[var(--text)]"
                   />
                   <input
                     type="text"
                     placeholder={lang === 'ar' ? 'الوحدة' : 'Unit'}
                     value={editUnitStr}
                     onChange={(e) => setEditUnitStr(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100"
+                    className="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-sm text-[var(--text)]"
                   />
                 </div>
               )}
@@ -1333,82 +1613,104 @@ export const ThabatiScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setEditingTask(null)}
-                  className="min-h-[44px] px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 text-xs font-bold text-[var(--text-muted)] hover:bg-[var(--surface-2)] rounded-xl cursor-pointer"
                 >
                   {lang === 'ar' ? 'إلغاء' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl shadow-xs cursor-pointer"
+                  className="min-h-[44px] px-5 py-2 text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] rounded-xl shadow-xs cursor-pointer"
                 >
                   {lang === 'ar' ? 'حفظ التعديلات' : 'Save Changes'}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalShell>
 
       {/* Verse of the Day Share Modal */}
-      <VerseShareModal
-        isOpen={showVerseShareModal}
-        onClose={() => setShowVerseShareModal(false)}
-        verse={inspiration}
-        lang={lang}
-      />
+      <React.Suspense fallback={null}>
+        {showVerseShareModal && (
+          <VerseShareModal
+            isOpen={showVerseShareModal}
+            onClose={() => setShowVerseShareModal(false)}
+            verse={inspiration}
+            lang={lang}
+          />
+        )}
+      </React.Suspense>
 
       {/* Qibla Compass Modal */}
-      <QiblaCompassModal
-        isOpen={showQiblaModal}
-        onClose={() => setShowQiblaModal(false)}
-        latitude={prayerSettings.latitude}
-        longitude={prayerSettings.longitude}
-        cityName={lang === 'ar' ? (prayerSettings.cityNameAr || prayerSettings.cityName) : prayerSettings.cityName}
-        lang={lang}
-      />
+      <React.Suspense fallback={null}>
+        {showQiblaModal && (
+          <QiblaCompassModal
+            isOpen={showQiblaModal}
+            onClose={() => setShowQiblaModal(false)}
+            latitude={prayerSettings.latitude}
+            longitude={prayerSettings.longitude}
+            cityName={lang === 'ar' ? (prayerSettings.cityNameAr || prayerSettings.cityName) : prayerSettings.cityName}
+            lang={lang}
+          />
+        )}
+      </React.Suspense>
 
       {/* Islamic Quotes & Statuses Modal */}
-      <IslamicQuotesModal
-        isOpen={showQuotesModal}
-        onClose={() => setShowQuotesModal(false)}
-        lang={lang}
-      />
+      <React.Suspense fallback={null}>
+        {showQuotesModal && (
+          <IslamicQuotesModal
+            isOpen={showQuotesModal}
+            onClose={() => setShowQuotesModal(false)}
+            lang={lang}
+          />
+        )}
+      </React.Suspense>
 
       {/* All Challenges Modal */}
-      {showAllChallengesModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div
-            className="w-full max-w-2xl bg-[#FAF6EE] dark:bg-[#0D1A14] rounded-3xl shadow-2xl border border-[#D8BD7B]/30 flex flex-col max-h-[90vh] overflow-hidden font-tajawal text-[#152A23] dark:text-[#FAF4EB]"
-            dir={isRTL ? 'rtl' : 'ltr'}
-          >
-            {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-[#E8DECF] dark:border-[#1E2D4A] flex items-center justify-between bg-[#F4EBDD]/60 dark:bg-[#12231A]/60">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-400 flex items-center justify-center font-bold">
-                  <Trophy className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-bold text-[#123F35] dark:text-[#FAF4EB]">
-                    {lang === 'ar' ? 'جميع التحديات الإيمانية' : 'All Spiritual Challenges'}
-                  </h3>
-                  <p className="text-xs text-[#5A6D65] dark:text-[#94A3B8]">
-                    {completedChallengesCount} {lang === 'ar' ? 'تحديات مكتملة من' : 'completed of'} {challenges.length}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowAllChallengesModal(false)}
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-[#5A6D65] hover:text-[#123F35] dark:text-[#94A3B8] dark:hover:text-[#FAF4EB] hover:bg-[#EADBCC] dark:hover:bg-[#15223E] transition-colors cursor-pointer"
-                aria-label="إغلاق"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <ModalShell
+        open={showAllChallengesModal}
+        onClose={() => setShowAllChallengesModal(false)}
+        variant="sheet"
+        maxWidthClass="max-w-2xl"
+        dir={isRTL ? 'rtl' : 'ltr'}
+        title={
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-fg)] flex items-center justify-center font-bold shrink-0">
+              <Trophy className="w-5 h-5" />
             </div>
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-[var(--text)]">
+                {lang === 'ar' ? 'جميع التحديات الإيمانية' : 'All Spiritual Challenges'}
+              </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                {completedChallengesCount} {lang === 'ar' ? 'تحديات مكتملة من' : 'completed of'} {challenges.length}
+              </p>
+            </div>
+          </div>
+        }
+        footer={
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => {
+                setShowAllChallengesModal(false);
+                navigateTo('challenges');
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold cursor-pointer"
+            >
+              <Trophy className="w-4 h-4" />
+              <span>{lang === 'ar' ? 'الانتقال إلى صفحة التحديات الكاملة' : 'Go to Challenges Screen'}</span>
+            </button>
 
-            {/* Challenges List - Clean vertical list, full width, no cut-offs */}
-            <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+            <button
+              type="button"
+              onClick={() => setShowAllChallengesModal(false)}
+              className="px-4 py-2 rounded-xl bg-[var(--surface-2)] text-[var(--text)] text-xs font-bold border border-[var(--border)] hover:border-[var(--border-strong)] cursor-pointer"
+            >
+              {lang === 'ar' ? 'إغلاق' : 'Close'}
+            </button>
+          </div>
+        }
+        bodyClassName="p-4 sm:p-5 space-y-4"
+      >
               {challenges.map((c) => {
                 const isComplete = c.completedDays.length === c.daysTotal;
                 const isStarted = Boolean(c.startedAt);
@@ -1419,29 +1721,29 @@ export const ThabatiScreen: React.FC = () => {
                     key={c.id}
                     className={`spiritual-card rounded-2xl p-4 sm:p-5 shadow-xs border transition-all space-y-3 ${
                       isComplete
-                        ? 'border-[#D8BD7B] dark:border-emerald-700/60 ring-2 ring-[#D8BD7B]/20'
-                        : 'border-[#E8DECF] dark:border-[#1E2D4A]'
+                        ? 'border-[var(--border-strong)] ring-2 ring-[var(--accent-soft)]'
+                        : 'border-[var(--border)]'
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#EADBCC] dark:bg-[#15223E] text-[#123F35] dark:text-emerald-300 border border-[#D8BD7B]/30 font-mono">
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--badge-bg)] text-[var(--badge-text)] border border-[var(--badge-border)] font-mono">
                             {c.daysTotal} {t('days')}
                           </span>
                           {isComplete ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] shadow-xs">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--primary)] text-[var(--on-primary)] shadow-xs">
                               <Check className="w-3 h-3 stroke-[3]" />
                               <span>{t('completedChallenge')}</span>
                             </span>
                           ) : isStarted ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FAF6EE] dark:bg-emerald-950/60 text-[#123F35] dark:text-emerald-300 border border-[#D8BD7B]/30">
-                              <Flame className="w-3 h-3 text-[#D8BD7B]" />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--accent-soft)] text-[var(--accent-soft-text)] border border-[var(--border-subtle)]">
+                              <Flame className="w-3 h-3" />
                               <span>{t('activeChallenge')}</span>
                             </span>
                           ) : null}
                         </div>
-                        <h4 className="text-base font-bold text-[#123F35] dark:text-[#FAF4EB]">
+                        <h4 className="text-base font-bold text-[var(--text)]">
                           {lang === 'ar' ? c.titleAr : c.title}
                         </h4>
                       </div>
@@ -1451,7 +1753,7 @@ export const ThabatiScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => startChallenge(c.id)}
-                            className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#123F35] hover:bg-[#195447] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-[#FAF4EB] text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                            className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold shadow-xs transition-colors cursor-pointer"
                           >
                             {t('startChallenge')}
                           </button>
@@ -1462,29 +1764,29 @@ export const ThabatiScreen: React.FC = () => {
                             setSelectedChallengeId(c.id);
                             setShowAllChallengesModal(false);
                           }}
-                          className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#EADBCC] dark:bg-[#15223E] hover:bg-[#D8BD7B]/30 text-[#123F35] dark:text-[#FAF4EB] border border-[#D8BD7B]/30 text-xs font-bold cursor-pointer"
+                          className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[var(--surface-2)] hover:border-[var(--border-strong)] text-[var(--text)] border border-[var(--border)] text-xs font-bold cursor-pointer"
                         >
                           {lang === 'ar' ? 'تثبيت في الواجهة' : 'Pin to Top'}
                         </button>
                       </div>
                     </div>
 
-                    <p className="text-xs text-[#5A6D65] dark:text-[#94A3B8] leading-relaxed">
+                    <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                       {lang === 'ar' ? c.descriptionAr : c.description}
                     </p>
 
                     {/* Progress bar */}
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#5A6D65] dark:text-[#94A3B8]">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)]">
                         <span>التقدم المحرز</span>
-                        <span className="font-mono text-[#123F35] dark:text-emerald-400 font-bold">
+                        <span className="font-mono text-[var(--primary)] font-bold">
                           {c.completedDays.length} / {c.daysTotal} يوم ({percent}%)
                         </span>
                       </div>
-                      <div className="w-full bg-[#EADBCC]/50 dark:bg-[#1E2D4A] h-2 rounded-full overflow-hidden">
+                      <div className="w-full bg-[var(--surface-2)] h-2 rounded-full overflow-hidden">
                         <div
                           style={{ width: `${percent}%` }}
-                          className="h-full bg-gradient-to-r from-[#123F35] to-[#1D5B4D] dark:from-emerald-600 dark:to-teal-500 rounded-full transition-all duration-300"
+                          className="h-full bg-[var(--primary)] rounded-full transition-all duration-300"
                         />
                       </div>
                     </div>
@@ -1501,8 +1803,8 @@ export const ThabatiScreen: React.FC = () => {
                               onClick={() => toggleChallengeDay(c.id, dayNum)}
                               className={`min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl text-xs font-mono font-bold flex items-center justify-center transition-all cursor-pointer ${
                                 isDone
-                                  ? 'bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] shadow-xs scale-105'
-                                  : 'bg-[#FAF6EE] dark:bg-[#15223E] text-[#5A6D65] dark:text-[#94A3B8] border border-[#E8DECF] dark:border-[#1E2D4A] hover:bg-[#EADBCC]'
+                                  ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-xs scale-105'
+                                  : 'bg-[var(--surface-2)] text-[var(--text-muted)] border border-[var(--border)] hover:border-[var(--border-strong)]'
                               }`}
                               title={`اليوم ${dayNum}`}
                               aria-label={`اليوم ${dayNum}`}
@@ -1516,80 +1818,44 @@ export const ThabatiScreen: React.FC = () => {
                   </div>
                 );
               })}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-3 sm:p-4 border-t border-[#E8DECF] dark:border-[#1E2D4A] bg-[#F4EBDD]/60 dark:bg-[#12231A]/60 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAllChallengesModal(false);
-                  navigateTo('challenges');
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#123F35] dark:bg-emerald-600 text-[#FAF4EB] text-xs font-bold hover:bg-[#195447] cursor-pointer"
-              >
-                <Trophy className="w-4 h-4 text-[#D8BD7B]" />
-                <span>{lang === 'ar' ? 'الانتقال إلى صفحة التحديات الكاملة' : 'Go to Challenges Screen'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowAllChallengesModal(false)}
-                className="px-4 py-2 rounded-xl bg-white dark:bg-[#15223E] text-xs font-bold border border-[#E8DECF] dark:border-[#1E2D4A] hover:bg-[#EADBCC] cursor-pointer"
-              >
-                {lang === 'ar' ? 'إغلاق' : 'Close'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </ModalShell>
 
       {/* Group Quran Completion Modal */}
-      <GroupKhatmahModal
-        isOpen={showGroupKhatmahModal}
-        onClose={() => setShowGroupKhatmahModal(false)}
-        onOpenQuranPage={() => {
-          navigateTo('quran');
-        }}
-      />
-
-      {/* Homescreen Widgets Modal */}
-      {showWidgetsModal && (
-        <HomeScreenWidgetsModal
-          isOpen={showWidgetsModal}
-          onClose={() => setShowWidgetsModal(false)}
-        />
-      )}
+      <React.Suspense fallback={null}>
+        {showGroupKhatmahModal && (
+          <GroupKhatmahModal
+            isOpen={showGroupKhatmahModal}
+            onClose={() => setShowGroupKhatmahModal(false)}
+            onOpenQuranPage={() => {
+              navigateTo('quran');
+            }}
+          />
+        )}
+      </React.Suspense>
 
       {/* Social Story & Image Card Generator (Story Mode) */}
-      {showStoryExporter && storyPayload && (
-        <StoryCardExporter
-          isOpen={showStoryExporter}
-          onClose={() => setShowStoryExporter(false)}
-          initialPayload={storyPayload}
-        />
-      )}
+      <React.Suspense fallback={null}>
+        {showStoryExporter && storyPayload && (
+          <StoryCardExporter
+            isOpen={showStoryExporter}
+            onClose={() => setShowStoryExporter(false)}
+            initialPayload={storyPayload}
+          />
+        )}
+      </React.Suspense>
 
       {/* Istiqama Milestones & Streak Shields Modal */}
-      {showMilestonesModal && (
-        <MilestoneCelebrationModal
-          isOpen={showMilestonesModal}
-          onClose={() => setShowMilestonesModal(false)}
-        />
-      )}
-
-      {/* Spiritual Notification Center Modal */}
-      {showNotificationsModal && (
-        <NotificationCenterModal
-          isOpen={showNotificationsModal}
-          onClose={() => setShowNotificationsModal(false)}
-          onOpenKhatmahModal={() => setShowGroupKhatmahModal(true)}
-          onOpenMilestonesModal={() => setShowMilestonesModal(true)}
-        />
-      )}
+      <React.Suspense fallback={null}>
+        {showMilestonesModal && (
+          <MilestoneCelebrationModal
+            isOpen={showMilestonesModal}
+            onClose={() => setShowMilestonesModal(false)}
+          />
+        )}
+      </React.Suspense>
 
       {/* Retained direct action handlers for test compatibility */}
-      <span className="hidden" onClick={() => navigateTo('assistant')}>Quran Assistant</span>
+      <span className="hidden" onClick={() => navigateTo('guide')}>App Guide</span>
       <span className="hidden" onClick={() => navigateTo('quran')}>Holy Quran</span>
 
     </div>
